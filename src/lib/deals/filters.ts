@@ -4,7 +4,8 @@ import {
   steamConfig,
 } from "@/config/site";
 import type { Deal, DealsQuery } from "@/lib/cheapshark/types";
-import type { RegionalPrice, RegionalPriceMap } from "@/lib/steam/types";
+import type { RegionalPriceMap } from "@/lib/steam/types";
+import { getRegionalPrice } from "./pricing";
 
 /* ---------- ตัวกรองด่วน ---------- */
 
@@ -31,12 +32,12 @@ export type SortId = "recommended" | "savings" | "reviews" | "price";
 export interface SortOption {
   id: SortId;
   label: string;
-  /** ค่า sortBy ที่ส่งให้ CheapShark */
+  /** ค่า sortBy ที่ส่งให้ CheapShark (ใช้เฉพาะตอนดึงจาก CheapShark) */
   apiSortBy: string;
 }
 
 export const SORT_OPTIONS: SortOption[] = [
-  { id: "recommended", label: "ดีลคุ้มค่าแนะนำ", apiSortBy: "DealRating" },
+  { id: "recommended", label: "เกมฮิตแนะนำ", apiSortBy: "Metacritic" },
   { id: "savings", label: "ลดเยอะสุด (%)", apiSortBy: "Savings" },
   { id: "reviews", label: "คะแนนรีวิวสูงสุด", apiSortBy: "Reviews" },
   { id: "price", label: "ราคาถูกสุด", apiSortBy: "Price" },
@@ -44,10 +45,27 @@ export const SORT_OPTIONS: SortOption[] = [
 
 export const DEFAULT_SORT: SortId = dealsConfig.defaultSort;
 
-/* ---------- แปลงเป็นเงื่อนไขของ API ---------- */
+/* ---------- แหล่งข้อมูล ---------- */
 
 /**
- * แปลงคำค้น + ปุ่มกรอง + การเรียง เป็นเงื่อนไขที่ส่งให้ API
+ * "featured"   = เกมฮิตลดราคาจากร้าน Steam ไทย ผ่าน /api/deals (รายการหลักของหน้าแรก)
+ * "cheapshark" = คลังดีลทั้งหมดของ CheapShark เรียงตามคะแนน Metacritic
+ */
+export type DealsSource = "featured" | "cheapshark";
+
+/**
+ * เลือกแหล่งข้อมูล: ปกติโชว์เกมฮิตจาก Steam
+ * พอผู้ใช้ค้นหา หรือกด "ลดโหด" ซึ่งรายการเกมฮิต (มีแค่สิบกว่าเกม) ตอบไม่พอ จึงสลับไปคลังใหญ่ของ CheapShark
+ */
+export function resolveSource(
+  search: string,
+  active: ReadonlySet<QuickFilterId>,
+): DealsSource {
+  return search.trim() || active.has("bigDiscount") ? "cheapshark" : "featured";
+}
+
+/**
+ * แปลงคำค้น + ปุ่มกรอง + การเรียง เป็นเงื่อนไขของ CheapShark
  * ส่งให้ API เฉพาะเงื่อนไขที่ไม่ขึ้นกับประเทศ (ชื่อเกม, คะแนนรีวิว, การเรียง)
  * ส่วนราคาและส่วนลดกรองฝั่งแอปด้วยตัวเลขของร้านไทย — ดู applyQuickFilters
  */
@@ -72,33 +90,23 @@ export function toDealsQuery(
   return query;
 }
 
-/** เงื่อนไขตั้งต้นของหน้าแรก — เซิร์ฟเวอร์กับเบราว์เซอร์ใช้ตัวเดียวกัน */
-export const DEFAULT_DEALS_QUERY: DealsQuery = toDealsQuery("", new Set());
-
 /* ---------- กรอง/เรียงฝั่งแอปด้วยตัวเลขร้านไทย ---------- */
-
-function regionalOf(
-  deal: Deal,
-  prices: RegionalPriceMap,
-): RegionalPrice | undefined {
-  return deal.steamAppId ? prices[deal.steamAppId] : undefined;
-}
 
 /** ส่วนลดที่ใช้ตัดสิน: ของร้านไทยถ้ามี ไม่มีก็ใช้ของ CheapShark (โซนสหรัฐ) */
 function effectiveSavings(deal: Deal, prices: RegionalPriceMap): number {
-  return regionalOf(deal, prices)?.discountPercent ?? deal.savings;
+  return getRegionalPrice(deal, prices)?.discountPercent ?? deal.savings;
 }
 
 /** ราคาเป็นบาทสำหรับเทียบกัน (เกมที่ไม่มีราคาบาทใช้ค่าประมาณจาก USD) */
 export function effectivePriceThb(deal: Deal, prices: RegionalPriceMap): number {
   return (
-    regionalOf(deal, prices)?.sale ??
+    getRegionalPrice(deal, prices)?.sale ??
     deal.salePrice * steamConfig.approxThbPerUsd
   );
 }
 
 function isCheap(deal: Deal, prices: RegionalPriceMap): boolean {
-  const regional = regionalOf(deal, prices);
+  const regional = getRegionalPrice(deal, prices);
   return regional
     ? regional.sale <= t.cheapPriceThb
     : deal.salePrice <= t.cheapPriceUsd;
@@ -131,20 +139,22 @@ export function applyQuickFilters(
 
 /**
  * จัดลำดับสุดท้ายก่อนโชว์
- * - แนะนำ / รีวิว: คงลำดับจาก API (ไม่ขึ้นกับประเทศ)
- * - ลดเยอะสุด / ราคาถูกสุด: เรียงซ้ำด้วยตัวเลขร้านไทย ให้ตรงกับที่โชว์บนการ์ด
+ * - เกมฮิตแนะนำ: คงลำดับจากแหล่งข้อมูล (ลำดับของ Steam หรือคะแนน Metacritic)
+ * - ที่เหลือ: เรียงในแอปด้วยตัวเลขร้านไทย ให้ตรงกับที่โชว์บนการ์ด
+ *   (รายการเกมฮิตจาก Steam ไม่ได้เรียงมาให้ จึงต้องเรียงเองทุกแบบ)
  */
 export function sortDeals(
   deals: Deal[],
   sort: SortId,
   prices: RegionalPriceMap = {},
 ): Deal[] {
-  if (sort !== "savings" && sort !== "price") return deals;
+  if (sort === "recommended") return deals;
 
-  const keyOf = (deal: Deal) =>
-    sort === "savings"
-      ? -effectiveSavings(deal, prices)
-      : effectivePriceThb(deal, prices);
+  const keyOf = (deal: Deal): number => {
+    if (sort === "savings") return -effectiveSavings(deal, prices);
+    if (sort === "reviews") return -(deal.steamRatingPercent ?? 0);
+    return effectivePriceThb(deal, prices);
+  };
 
   return deals
     .map((deal, index) => ({ deal, index, key: keyOf(deal) }))

@@ -34,10 +34,11 @@ export const dealsConfig = {
   userAgent: "TooGameKhangBaan/1.0 (Next.js deals site)",
   /** 1 = Steam */
   storeID: "1",
-  upperPrice: 15,
+  /** ราคา USD สูงสุด — CheapShark ถือว่า 50 = ไม่จำกัด (ต้องไม่จำกัด ไม่งั้นเกม AAA ที่ลดแล้วยังแพงจะหายไป) */
+  upperPrice: 50,
   /**
    * การเรียงลำดับเริ่มต้น: "recommended" | "savings" | "reviews" | "price"
-   * recommended = Deal Rating ของ CheapShark ซึ่งดันเกมดังที่ลดคุ้มขึ้นมาก่อน
+   * recommended = ลำดับเกมฮิตของ Steam (หน้าแรก) หรือคะแนน Metacritic (ตอนค้นหา/กรองลดโหด)
    */
   defaultSort: "recommended",
   /**
@@ -45,11 +46,22 @@ export const dealsConfig = {
    * (ไม่ใช้ตอนค้นหาด้วยชื่อ เพื่อให้หาเกมไหนก็เจอ) — ตั้ง 0 = ไม่กรอง
    */
   minSteamRating: 75,
-  pageSize: 12,
+  pageSize: 20,
   /** อายุ cache ของหน้าแรกฝั่งเซิร์ฟเวอร์ (วินาที) */
   revalidateSeconds: 300,
   /** ดึงใหม่อัตโนมัติขณะเปิดหน้าค้างไว้ (มิลลิวินาที) */
   autoRefreshMs: 5 * 60 * 1000,
+} as const;
+
+/** รายการหลักของหน้าแรก: เกมฮิตที่กำลังลดราคาจากหน้าร้าน Steam */
+export const featuredConfig = {
+  /** หมวดที่ดึงมา เรียงตามลำดับที่อยากให้ขึ้นก่อน: specials = ข้อเสนอพิเศษ, top_sellers = ขายดี */
+  sections: ["specials", "top_sellers"],
+  /** ภาษาของชื่อเกมที่ Steam ส่งมา */
+  language: "thai",
+  revalidateSeconds: 600,
+  /** ป้ายบนการ์ดของเกมที่มาจากหมวดนี้ */
+  badgeLabel: "🔥 เกมฮิตลดราคา",
 } as const;
 
 /** ราคาหน้าร้าน Steam ตามประเทศ — ใช้โชว์ราคาบาทแทน USD */

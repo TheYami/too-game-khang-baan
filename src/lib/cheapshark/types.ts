@@ -1,3 +1,5 @@
+import type { RegionalPrice } from "@/lib/steam/types";
+
 /** รูปข้อมูลดิบจาก CheapShark (ทุกค่าเป็น string) */
 export interface CheapSharkDealRaw {
   internalName: string;
@@ -37,6 +39,18 @@ export interface Deal {
   steamRatingText: string | null;
   steamRatingCount: number;
   metacriticScore: number | null;
+  /**
+   * ที่มาของรายการ
+   * - "steam"      = หมวดแนะนำ/ขายดีของร้าน Steam ไทย (เกมฮิต มีราคาบาทติดมาเลย)
+   * - "cheapshark" = ผลค้นหา/กรองจาก CheapShark (ราคา USD ราคาบาทตามมาทีหลัง)
+   */
+  source: "steam" | "cheapshark";
+  /** ราคาบาทที่ติดมากับรายการ (มีเฉพาะ source = "steam") */
+  regional?: RegionalPrice;
+  /** ลิงก์หน้าร้านโดยตรง (มีเฉพาะ source = "steam") */
+  storeUrl?: string;
+  /** รูปปกขนาดใหญ่ที่แหล่งข้อมูลให้มา */
+  cover?: string;
 }
 
 export interface DealsQuery {

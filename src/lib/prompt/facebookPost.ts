@@ -1,7 +1,7 @@
 import { siteConfig } from "@/config/site";
 import type { Deal } from "@/lib/cheapshark/types";
 import { buildDealUrl } from "@/lib/deals/links";
-import { getDisplayPrice } from "@/lib/deals/pricing";
+import { getDisplayPrice, getRegionalPrice } from "@/lib/deals/pricing";
 import type { RegionalPrice, RegionalPriceMap } from "@/lib/steam/types";
 
 function describeDeal(deal: Deal, regional?: RegionalPrice): string {
@@ -73,9 +73,7 @@ export function buildRoundupPostPrompt(
 ): string {
   const blocks = deals
     .map((deal, index) => {
-      const regional = deal.steamAppId
-        ? regionalPrices[deal.steamAppId]
-        : undefined;
+      const regional = getRegionalPrice(deal, regionalPrices);
       return `เกมที่ ${index + 1}\n${describeDeal(deal, regional)}`;
     })
     .join("\n\n");

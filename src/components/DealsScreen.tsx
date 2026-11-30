@@ -2,16 +2,16 @@
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { dealsConfig } from "@/config/site";
-import { useDeals } from "@/hooks/useDeals";
+import { useDeals, type DealsRequest } from "@/hooks/useDeals";
+import { getRegionalPrice } from "@/lib/deals/pricing";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useRegionalPrices } from "@/hooks/useRegionalPrices";
-import type { RegionalPriceMap } from "@/lib/steam/types";
 import type { Deal } from "@/lib/cheapshark/types";
 import { copyText } from "@/lib/clipboard";
 import {
   applyQuickFilters,
-  DEFAULT_DEALS_QUERY,
   DEFAULT_SORT,
+  resolveSource,
   SORT_OPTIONS,
   sortDeals,
   toDealsQuery,
@@ -36,11 +36,7 @@ interface DealsScreenProps {
   initialDeals?: Deal[];
   /** ปุ่มเสริมบนหัว วางก่อนปุ่มรีเฟรช (เช่น ออกจากระบบ) */
   headerAction?: ReactNode;
-  /** ราคาบาทของดีลชุดตั้งต้น ที่เซิร์ฟเวอร์ดึงมาให้พร้อมกัน */
-  initialPrices?: RegionalPriceMap;
 }
-
-const DEFAULT_QUERY_KEY = JSON.stringify(DEFAULT_DEALS_QUERY);
 
 const timeFormatter =new Intl.DateTimeFormat("th-TH", {
   hour: "2-digit",
@@ -51,7 +47,6 @@ export function DealsScreen({
   mode,
   initialDeals = [],
   headerAction,
-  initialPrices,
 }: DealsScreenProps) {
   const isAdmin = mode === "admin";
   const toast = useToast();
@@ -64,19 +59,24 @@ export function DealsScreen({
 
   const [sort, setSort] = useState<SortId>(DEFAULT_SORT);
 
-  const query = useMemo(
-    () => toDealsQuery(debouncedSearch, activeFilters, sort),
-    [debouncedSearch, activeFilters, sort],
-  );
-  // ดีลชุดตั้งต้นจากเซิร์ฟเวอร์ใช้ได้เฉพาะตอนเงื่อนไขตรงกับค่าเริ่มต้นเป๊ะ
-  const isDefaultQuery = JSON.stringify(query) === DEFAULT_QUERY_KEY;
+  // ปกติโชว์เกมฮิตจาก Steam — ค้นหาหรือกด "ลดโหด" เมื่อไรจึงสลับไปคลังของ CheapShark
+  const request = useMemo<DealsRequest>(() => {
+    if (resolveSource(debouncedSearch, activeFilters) === "featured") {
+      return { source: "featured" };
+    }
+    return {
+      source: "cheapshark",
+      query: toDealsQuery(debouncedSearch, activeFilters, sort),
+    };
+  }, [debouncedSearch, activeFilters, sort]);
 
   const { deals, status, hasMore, updatedAt, refresh, loadMore } = useDeals(
-    query,
-    isDefaultQuery ? initialDeals : [],
+    request,
+    // ดีลชุดตั้งต้นจากเซิร์ฟเวอร์คือรายการเกมฮิต จึงใช้ได้เฉพาะตอนขอรายการเกมฮิต
+    request.source === "featured" ? initialDeals : [],
   );
 
-  const regionalPrices = useRegionalPrices(deals, initialPrices);
+  const regionalPrices = useRegionalPrices(deals);
 
   // กรองและเรียงด้วยราคา/ส่วนลดของร้านไทย ให้ตรงกับตัวเลขที่โชว์บนการ์ด
   const visibleDeals = useMemo(
@@ -110,10 +110,7 @@ export function DealsScreen({
   const handleCopyDeal = useCallback(
     (deal: Deal) =>
       copyPrompt(
-        buildFacebookPostPrompt(
-          deal,
-          deal.steamAppId ? regionalPrices[deal.steamAppId] : undefined,
-        ),
+        buildFacebookPostPrompt(deal, getRegionalPrice(deal, regionalPrices)),
         `คัดลอก Prompt ของ ${deal.title} แล้ว`,
       ),
     [copyPrompt, regionalPrices],
@@ -221,9 +218,7 @@ export function DealsScreen({
               <DealCard
                 key={deal.id}
                 deal={deal}
-                regionalPrice={
-                  deal.steamAppId ? regionalPrices[deal.steamAppId] : undefined
-                }
+                regionalPrice={getRegionalPrice(deal, regionalPrices)}
                 onCopyPrompt={isAdmin ? handleCopyDeal : undefined}
               />
             ))}

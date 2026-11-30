@@ -11,6 +11,7 @@ export function formatSavings(savings: number): number {
 
 /** รูปปกขนาดใหญ่จาก Steam — ถ้าโหลดไม่ได้ UI จะถอยไปใช้ deal.thumb */
 export function getCoverUrl(deal: Deal): string {
+  if (deal.cover) return deal.cover;
   if (!deal.steamAppId) return deal.thumb;
   return `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${deal.steamAppId}/header.jpg`;
 }

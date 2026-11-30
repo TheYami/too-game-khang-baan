@@ -10,7 +10,7 @@ export function buildDealsUrl(query: DealsQuery = {}): string {
   const params = new URLSearchParams({
     storeID: dealsConfig.storeID,
     upperPrice: String(query.upperPrice ?? dealsConfig.upperPrice),
-    sortBy: query.sortBy ?? "DealRating",
+    sortBy: query.sortBy ?? "Metacritic",
     pageSize: String(query.pageSize ?? dealsConfig.pageSize),
     // เอาเฉพาะเกมที่กำลังลดราคาจริง (บางการเรียง เช่น Reviews จะมีเกมราคาเต็มปนมา)
     onSale: "1",
@@ -42,24 +42,46 @@ export function toDeal(raw: CheapSharkDealRaw): Deal {
     steamRatingText: raw.steamRatingText || null,
     steamRatingCount: toNumber(raw.steamRatingCount),
     metacriticScore: metacritic > 0 ? metacritic : null,
+    source: "cheapshark",
   };
 }
 
-export async function fetchDeals(
-  query: DealsQuery = {},
-  init: RequestInit = {},
-): Promise<Deal[]> {
+async function request(url: string, init: RequestInit): Promise<Deal[]> {
   const headers = new Headers(init.headers);
   // เบราว์เซอร์ส่ง User-Agent ของตัวเองอยู่แล้ว (และไม่ยอมให้แก้) — ตั้งเฉพาะตอนรันบนเซิร์ฟเวอร์
   if (typeof window === "undefined") {
     headers.set("User-Agent", dealsConfig.userAgent);
   }
 
-  const response = await fetch(buildDealsUrl(query), { ...init, headers });
+  const response = await fetch(url, { ...init, headers });
   if (!response.ok) {
     throw new Error(`CheapShark ตอบกลับ ${response.status}`);
   }
   const data: unknown = await response.json();
   if (!Array.isArray(data)) return [];
   return (data as CheapSharkDealRaw[]).map(toDeal);
+}
+
+/**
+ * ขอข้อมูลของเกมตาม Steam app id ที่ระบุ (ใช้เติมคะแนนรีวิวให้รายการจาก Steam Featured)
+ * คืนเฉพาะเกมที่ CheapShark รู้จัก
+ */
+export function fetchDealsBySteamAppIds(
+  appIds: readonly string[],
+  init: RequestInit = {},
+): Promise<Deal[]> {
+  if (appIds.length === 0) return Promise.resolve([]);
+  const params = new URLSearchParams({
+    storeID: dealsConfig.storeID,
+    steamAppID: appIds.join(","),
+    pageSize: "60",
+  });
+  return request(`${dealsConfig.apiBaseUrl}/deals?${params.toString()}`, init);
+}
+
+export async function fetchDeals(
+  query: DealsQuery = {},
+  init: RequestInit = {},
+): Promise<Deal[]> {
+  return request(buildDealsUrl(query), init);
 }

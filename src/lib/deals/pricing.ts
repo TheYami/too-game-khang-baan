@@ -1,7 +1,19 @@
 import { steamConfig } from "@/config/site";
 import type { Deal } from "@/lib/cheapshark/types";
-import type { RegionalPrice } from "@/lib/steam/types";
+import type { RegionalPrice, RegionalPriceMap } from "@/lib/steam/types";
 import { formatPrice, formatSavings } from "./format";
+
+/**
+ * ราคาบาทของดีล: ใช้ที่ติดมากับรายการก่อน (เกมจาก Steam Featured)
+ * ไม่มีก็หาในแผนที่ราคาที่ดึงตามมาทีหลัง (เกมจาก CheapShark)
+ */
+export function getRegionalPrice(
+  deal: Deal,
+  prices: RegionalPriceMap = {},
+): RegionalPrice | undefined {
+  if (deal.regional) return deal.regional;
+  return deal.steamAppId ? prices[deal.steamAppId] : undefined;
+}
 
 /** ราคาที่พร้อมโชว์ — การ์ดและ Prompt ใช้ตัวเดียวกัน ตัวเลขจึงตรงกันเสมอ */
 export interface DisplayPrice {

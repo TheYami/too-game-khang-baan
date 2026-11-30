@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { featuredConfig } from "@/config/site";
 import type { Deal } from "@/lib/cheapshark/types";
 import { getCoverUrl } from "@/lib/deals/format";
 import { buildDealUrl } from "@/lib/deals/links";
@@ -51,6 +52,11 @@ export function DealCard({ deal, regionalPrice, onCopyPrompt }: DealCardProps) {
             -{price.savingsPercent}%
           </span>
         )}
+        {deal.source === "steam" && (
+          <span className="absolute right-2 bottom-2 rounded-full border border-gold-400/70 bg-cabinet-950/85 px-2.5 py-1 text-xs font-semibold text-gold-300 backdrop-blur-sm">
+            {featuredConfig.badgeLabel}
+          </span>
+        )}
       </div>
 
       <div className="flex flex-1 flex-col gap-3 p-4">
@@ -74,9 +80,12 @@ export function DealCard({ deal, regionalPrice, onCopyPrompt }: DealCardProps) {
               รีวิว {deal.steamRatingPercent}%
             </span>
           ) : (
-            <span className="rounded-full bg-cabinet-700 px-2.5 py-1 text-xs whitespace-nowrap text-cream-dim">
-              ยังไม่มีรีวิว
-            </span>
+            // เกมจาก Steam Featured ที่เติมคะแนนไม่ได้ ไม่ได้แปลว่าไม่มีรีวิว จึงไม่โชว์ป้ายนี้
+            deal.source === "cheapshark" && (
+              <span className="rounded-full bg-cabinet-700 px-2.5 py-1 text-xs whitespace-nowrap text-cream-dim">
+                ยังไม่มีรีวิว
+              </span>
+            )
           )}
         </div>
 

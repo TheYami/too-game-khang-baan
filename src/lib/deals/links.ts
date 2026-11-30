@@ -3,12 +3,17 @@ import type { Deal } from "@/lib/cheapshark/types";
 
 /** ลิงก์ของปุ่ม "ดูดีล / ซื้อเกม" พร้อมต่อ Affiliate Tag จาก config */
 export function buildDealUrl(deal: Deal): string {
-  const useSteam = affiliateConfig.linkTarget === "steam" && deal.steamAppId;
+  let url: string;
 
-  // dealID จาก CheapShark ถูก URL-encode มาแล้ว จึงต่อสตริงตรง ๆ ไม่ encode ซ้ำ
-  let url = useSteam
-    ? `https://store.steampowered.com/app/${deal.steamAppId}/`
-    : `https://www.cheapshark.com/redirect?dealID=${deal.id}`;
+  if (deal.storeUrl) {
+    // เกมจาก Steam Featured ไม่มี dealID ของ CheapShark จึงลิงก์ไปหน้าร้าน Steam โดยตรง
+    url = deal.storeUrl;
+  } else if (affiliateConfig.linkTarget === "steam" && deal.steamAppId) {
+    url = `https://store.steampowered.com/app/${deal.steamAppId}/`;
+  } else {
+    // dealID จาก CheapShark ถูก URL-encode มาแล้ว จึงต่อสตริงตรง ๆ ไม่ encode ซ้ำ
+    url = `https://www.cheapshark.com/redirect?dealID=${deal.id}`;
+  }
 
   if (affiliateConfig.tag) {
     const separator = url.includes("?") ? "&" : "?";
