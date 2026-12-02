@@ -37,7 +37,7 @@ function describeDeal(deal: Deal, regional?: RegionalPrice): string {
   return lines.join("\n");
 }
 
-const PERSONA = `คุณคือแอดมินเพจ Facebook "${siteConfig.facebookPageName}" เพจชี้เป้าเกม PC ลดราคา น้ำเสียงเป็นกันเอง อบอุ่น เหมือนพี่ข้างบ้านที่ชอบเล่นเกมแล้วมาบอกต่อ`;
+export const PERSONA = `คุณคือแอดมินเพจ Facebook "${siteConfig.facebookPageName}" เพจชี้เป้าเกม PC ลดราคา น้ำเสียงเป็นกันเอง อบอุ่น เหมือนพี่ข้างบ้านที่ชอบเล่นเกมแล้วมาบอกต่อ`;
 
 const PRICE_RULE =
   "ใช้ตัวเลขราคาตามข้อมูลที่ให้เท่านั้น ห้ามแปลงสกุลเงินหรือปัดเลขเอง — เกมไหนให้ราคาเป็นบาทมาแล้วให้ใช้ราคาบาทนั้นเลย เกมไหนให้มาเป็น USD ให้เขียนเป็น USD และบอกว่าราคาบาทดูได้ที่หน้าร้าน";

@@ -27,7 +27,12 @@ import { ArcadeLoader } from "./ArcadeLoader";
 import { DealCard } from "./DealCard";
 import { GachaLauncher } from "./GachaLauncher";
 import { QuickFilters } from "./QuickFilters";
+import { usePostImages } from "@/hooks/usePostImages";
+import { dealToPostItem } from "@/lib/postImage/client";
+import { PostImagePreview } from "./PostImagePreview";
+import { RoundupToolbar } from "./RoundupToolbar";
 import { SearchBar } from "./SearchBar";
+import { SectionTabs } from "./SectionTabs";
 import { useToast } from "./ToastProvider";
 
 interface DealsScreenProps {
@@ -38,7 +43,10 @@ interface DealsScreenProps {
   headerAction?: ReactNode;
 }
 
-const timeFormatter =new Intl.DateTimeFormat("th-TH", {
+const getDealId = (deal: Deal) => deal.id;
+const getDealTitle = (deal: Deal) => deal.title;
+
+const timeFormatter = new Intl.DateTimeFormat("th-TH", {
   hour: "2-digit",
   minute: "2-digit",
 });
@@ -116,6 +124,15 @@ export function DealsScreen({
     [copyPrompt, regionalPrices],
   );
 
+  const toPostItem = useCallback(
+    (deal: Deal) => dealToPostItem(deal, getRegionalPrice(deal, regionalPrices)),
+    [regionalPrices],
+  );
+  const images = usePostImages(visibleDeals, getDealId, getDealTitle, toPostItem, "deal");
+  // เลือกเกมไว้ = Prompt รวมใช้เฉพาะเกมที่เลือก ให้ตรงกับรูปรวม
+  const roundupDeals =
+    images.selectedList.length > 0 ? images.selectedList : visibleDeals;
+
   const isBusy = status === "loading" || status === "refreshing";
   const showSkeleton = status === "loading" && deals.length === 0;
 
@@ -151,6 +168,7 @@ export function DealsScreen({
           </>
         }
       >
+        <SectionTabs active="deals" mode={mode} />
         <SearchBar value={search} onChange={setSearch} />
         <QuickFilters active={activeFilters} onToggle={toggleFilter} />
       </AppHeader>
@@ -189,21 +207,23 @@ export function DealsScreen({
               <path d="m6 9 6 6 6-6" />
             </svg>
           </div>
-          {isAdmin && visibleDeals.length > 1 && (
-            <button
-              type="button"
-              onClick={() =>
-                copyPrompt(
-                  buildRoundupPostPrompt(visibleDeals, regionalPrices),
-                  `คัดลอก Prompt รวม ${visibleDeals.length} ดีลแล้ว`,
-                )
-              }
-              className="h-11 rounded-xl border border-gold-400/60 px-4 text-sm font-semibold text-gold-300 transition hover:bg-gold-400/10"
-            >
-              คัดลอก Prompt รวมดีล
-            </button>
-          )}
         </div>
+
+        {isAdmin && visibleDeals.length > 1 && (
+          <RoundupToolbar
+            selectedCount={images.selectedList.length}
+            imageCount={images.roundupCount}
+            imageBusy={images.roundupBusy}
+            onCopyPrompt={() =>
+              copyPrompt(
+                buildRoundupPostPrompt(roundupDeals, regionalPrices),
+                `คัดลอก Prompt รวม ${roundupDeals.length} ดีลแล้ว`,
+              )
+            }
+            onDownloadImage={() => void images.downloadRoundup()}
+            onClearSelection={images.clearSelection}
+          />
+        )}
 
         {showSkeleton ? (
           <ArcadeLoader />
@@ -219,10 +239,25 @@ export function DealsScreen({
                 key={deal.id}
                 deal={deal}
                 regionalPrice={getRegionalPrice(deal, regionalPrices)}
-                onCopyPrompt={isAdmin ? handleCopyDeal : undefined}
+                admin={
+                  isAdmin
+                    ? {
+                        onCopyPrompt: () => void handleCopyDeal(deal),
+                        onDownloadImage: () => void images.downloadSingle(deal),
+                        imageBusy: images.isBusy(deal),
+                        selected: images.selectedIds.has(deal.id),
+                        selectDisabled: images.selectFull,
+                        onToggleSelect: () => images.toggleSelect(deal.id),
+                      }
+                    : undefined
+                }
               />
             ))}
           </div>
+        )}
+
+        {isAdmin && (
+          <PostImagePreview image={images.preview} onClose={images.closePreview} />
         )}
 
         {hasMore && deals.length >= dealsConfig.pageSize && (

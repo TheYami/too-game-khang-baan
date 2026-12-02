@@ -64,6 +64,20 @@ export const featuredConfig = {
   badgeLabel: "🔥 เกมฮิตลดราคา",
 } as const;
 
+/** หน้า "เกมออกใหม่": รายการ New Releases ของหน้าร้าน Steam */
+export const newReleasesConfig = {
+  /** อายุ cache ของรายการเกมออกใหม่ (วินาที) */
+  revalidateSeconds: 1800,
+  /** รายละเอียดเกม (วันวางขาย แนวเกม ผู้พัฒนา) แทบไม่เปลี่ยน จึงเก็บนานกว่า */
+  detailsRevalidateSeconds: 24 * 60 * 60,
+  /**
+   * เขตเวลาที่ใช้โชว์วันวางขายและนับ "วันนี้" — ตรงกับแอป Steam ของคนไทย
+   * (หน้าเว็บ Steam โชว์วันที่ตามเวลาสหรัฐฯ เกมที่ออกตีหนึ่งเวลาไทยจึงช้ากว่าหนึ่งวัน)
+   */
+  timeZone: "Asia/Bangkok",
+  badgeLabel: "🆕 วางขายวันแรก",
+} as const;
+
 /** ราคาหน้าร้าน Steam ตามประเทศ — ใช้โชว์ราคาบาทแทน USD */
 export const steamConfig = {
   /** รหัสประเทศของร้าน Steam ที่ลูกเพจใช้ซื้อ */

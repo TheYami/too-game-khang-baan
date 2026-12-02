@@ -4,7 +4,6 @@ import type { Deal } from "@/lib/cheapshark/types";
 /** ลิงก์ของปุ่ม "ดูดีล / ซื้อเกม" พร้อมต่อ Affiliate Tag จาก config */
 export function buildDealUrl(deal: Deal): string {
   let url: string;
-
   if (deal.storeUrl) {
     // เกมจาก Steam Featured ไม่มี dealID ของ CheapShark จึงลิงก์ไปหน้าร้าน Steam โดยตรง
     url = deal.storeUrl;
@@ -15,9 +14,12 @@ export function buildDealUrl(deal: Deal): string {
     url = `https://www.cheapshark.com/redirect?dealID=${deal.id}`;
   }
 
-  if (affiliateConfig.tag) {
-    const separator = url.includes("?") ? "&" : "?";
-    url += `${separator}${affiliateConfig.paramName}=${encodeURIComponent(affiliateConfig.tag)}`;
-  }
-  return url;
+  return withAffiliateTag(url);
+}
+
+/** ต่อ Affiliate Tag จาก config ท้ายลิงก์ (ไม่ได้ตั้ง tag = คืนลิงก์เดิม) */
+export function withAffiliateTag(url: string): string {
+  if (!affiliateConfig.tag) return url;
+  const separator = url.includes("?") ? "&" : "?";
+  return `${url}${separator}${affiliateConfig.paramName}=${encodeURIComponent(affiliateConfig.tag)}`;
 }

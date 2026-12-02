@@ -7,13 +7,14 @@ import { getCoverUrl } from "@/lib/deals/format";
 import { buildDealUrl } from "@/lib/deals/links";
 import { getDisplayPrice } from "@/lib/deals/pricing";
 import type { RegionalPrice } from "@/lib/steam/types";
+import { AdminCardActions, SelectToggle, type AdminCardState } from "./AdminCardTools";
 
 interface DealCardProps {
   deal: Deal;
   /** ราคาบาทจาก Steam ไทย — ยังไม่มี/ดึงไม่ได้ การ์ดจะโชว์ราคา USD */
   regionalPrice?: RegionalPrice;
-  /** ส่งมาเฉพาะโหมดแอดมิน — มีแล้วการ์ดจะโชว์ปุ่มคัดลอก Prompt */
-  onCopyPrompt?: (deal: Deal) => void;
+  /** ส่งมาเฉพาะโหมดแอดมิน — มีแล้วการ์ดจะโชว์ปุ่มคัดลอก Prompt/รูปโพสต์ และปุ่มเลือก */
+  admin?: AdminCardState;
 }
 
 function ratingTone(percent: number): string {
@@ -22,7 +23,7 @@ function ratingTone(percent: number): string {
   return "bg-red-400/15 text-red-300";
 }
 
-export function DealCard({ deal, regionalPrice, onCopyPrompt }: DealCardProps) {
+export function DealCard({ deal, regionalPrice, admin }: DealCardProps) {
   const price = getDisplayPrice(deal, regionalPrice);
   const [cover, setCover] = useState(() => getCoverUrl(deal));
   const imgRef = useRef<HTMLImageElement>(null);
@@ -57,6 +58,13 @@ export function DealCard({ deal, regionalPrice, onCopyPrompt }: DealCardProps) {
             {featuredConfig.badgeLabel}
           </span>
         )}
+        {admin && (
+          <SelectToggle
+            selected={admin.selected}
+            disabled={admin.selectDisabled}
+            onToggle={admin.onToggleSelect}
+          />
+        )}
       </div>
 
       <div className="flex flex-1 flex-col gap-3 p-4">
@@ -90,25 +98,19 @@ export function DealCard({ deal, regionalPrice, onCopyPrompt }: DealCardProps) {
         </div>
 
         <div className="mt-auto flex flex-col gap-2">
-          {onCopyPrompt && (
-            <button
-              type="button"
-              onClick={() => onCopyPrompt(deal)}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-gold-400 text-sm font-bold text-cabinet-950 transition active:translate-y-0.5 hover:bg-gold-300"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
-                <rect x="9" y="9" width="12" height="12" rx="2" />
-                <path d="M5 15V5a2 2 0 0 1 2-2h10" />
-              </svg>
-              คัดลอก Prompt โพสต์เพจ
-            </button>
+          {admin && (
+            <AdminCardActions
+              onCopyPrompt={admin.onCopyPrompt}
+              onDownloadImage={admin.onDownloadImage}
+              imageBusy={admin.imageBusy}
+            />
           )}
           <a
             href={buildDealUrl(deal)}
             target="_blank"
             rel="noopener noreferrer sponsored"
             className={`flex h-12 items-center justify-center rounded-xl text-sm font-bold transition active:translate-y-0.5 ${
-              onCopyPrompt
+              admin
                 ? "border border-cabinet-600 text-cream hover:border-ember-400 hover:text-ember-400"
                 : "bg-ember-500 text-cabinet-950 hover:bg-ember-400"
             }`}
