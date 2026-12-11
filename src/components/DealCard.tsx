@@ -9,6 +9,7 @@ import { formatDealEnd, formatTimeLeft, isEndingSoon } from "@/lib/deals/discoun
 import { getCoverUrl } from "@/lib/deals/format";
 import { buildDealUrl, gamePagePath } from "@/lib/deals/links";
 import { getDisplayPrice } from "@/lib/deals/pricing";
+import { genreLabels } from "@/lib/deals/tags";
 import { getPriceLowLabel } from "@/lib/priceHistory/label";
 import type { RegionalPrice } from "@/lib/steam/types";
 import { AdminCardActions, SelectToggle, type AdminCardState } from "./AdminCardTools";
@@ -52,6 +53,7 @@ export function DealCard({ deal, regionalPrice, admin }: DealCardProps) {
   const now = useNow();
   const endsAt = deal.discountEndsAt;
   const endingSoon = now !== null && isEndingSoon(endsAt, now);
+  const genres = genreLabels(deal, 2);
   const lowLabel = getPriceLowLabel(deal.priceLow, (regionalPrice ?? deal.regional)?.sale);
   const useThumb = () => setCover(deal.thumb);
 
@@ -128,6 +130,26 @@ export function DealCard({ deal, regionalPrice, admin }: DealCardProps) {
             </span>
           )}
         </div>
+
+        {(deal.hasThai || deal.playWithFriends || genres.length > 0) && (
+          <ul className="-mt-1 flex flex-wrap gap-1.5 text-xs">
+            {deal.hasThai && (
+              <li className="rounded-full border border-sky-400/40 bg-sky-400/10 px-2 py-0.5 font-semibold text-sky-300">
+                🇹🇭 ภาษาไทย
+              </li>
+            )}
+            {deal.playWithFriends && (
+              <li className="rounded-full border border-violet-400/40 bg-violet-400/10 px-2 py-0.5 font-semibold text-violet-300">
+                👥 เล่นกับเพื่อน
+              </li>
+            )}
+            {genres.map((label) => (
+              <li key={label} className="rounded-full bg-cabinet-700 px-2 py-0.5 text-cream-dim">
+                {label}
+              </li>
+            ))}
+          </ul>
+        )}
 
         {lowLabel && (
           <p

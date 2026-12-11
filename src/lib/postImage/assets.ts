@@ -57,7 +57,7 @@ export function loadPostImageFonts(): Promise<LoadedFont[]> {
   return fontsPromise;
 }
 
-const ALLOWED_IMAGE_HOSTS = ["steamstatic.com", "steampowered.com", "cheapshark.com", "nintendo.com", "nintendo.eu"];
+const ALLOWED_IMAGE_HOSTS = ["steamstatic.com", "steampowered.com", "cheapshark.com", "nintendo.com", "nintendo.eu", "epicgames.com"];
 
 function isAllowedImageUrl(raw: string): boolean {
   try {

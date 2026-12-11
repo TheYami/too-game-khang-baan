@@ -3,6 +3,7 @@ import type { Deal } from "@/lib/cheapshark/types";
 import { formatDealEnd } from "@/lib/deals/discountEnd";
 import { buildDealUrl, gamePageUrl } from "@/lib/deals/links";
 import { getDisplayPrice, getRegionalPrice } from "@/lib/deals/pricing";
+import { genreLabels } from "@/lib/deals/tags";
 import { getPriceLowLabel } from "@/lib/priceHistory/label";
 import type { RegionalPrice, RegionalPriceMap } from "@/lib/steam/types";
 
@@ -44,6 +45,10 @@ function describeDeal(deal: Deal, regional?: RegionalPrice): string {
   if (deal.metacriticScore !== null) {
     lines.push(`- คะแนน Metacritic: ${deal.metacriticScore}`);
   }
+  const genres = genreLabels(deal);
+  if (genres.length > 0) lines.push(`- แนวเกม (จากแท็ก Steam): ${genres.join(", ")}`);
+  if (deal.hasThai) lines.push("- รองรับภาษาไทย (มีภาษาไทยในเกม)");
+  if (deal.playWithFriends) lines.push("- เล่นกับเพื่อนได้ (มีโหมดเล่นหลายคน/ร่วมมือกัน)");
   lines.push(`- ลิงก์ดีล: ${deal.steamAppId ? gamePageUrl(deal.steamAppId) : buildDealUrl(deal)}`);
   return lines.join("\n");
 }
@@ -69,7 +74,7 @@ ${describeDeal(deal, regional)}
 1. เปิดด้วยประโยคสั้น ๆ ที่หยุดนิ้วคนเลื่อนฟีด โดยชูส่วนลดหรือราคาเป็นจุดขาย
 2. เล่าสั้น ๆ ว่าเกมนี้เป็นเกมแนวไหน เล่นแล้วได้อะไร เหมาะกับใคร — ถ้าไม่แน่ใจข้อมูลเกม ให้บอกแบบกว้าง ๆ ห้ามแต่งรายละเอียดขึ้นเอง
 3. บอกราคาปกติ ราคาลด และเปอร์เซ็นต์ส่วนลดให้ชัด ${PRICE_RULE}
-4. ถ้ามีคะแนนรีวิว ให้หยิบมาช่วยยืนยันความคุ้ม ถ้าประวัติราคาบอกว่าถูกสุดในรอบช่วงหนึ่ง ให้ชูเป็นจุดขาย ถ้าไม่มีข้อมูลประวัติราคา ห้ามอ้างว่าถูกที่สุด ถ้ามีวันหมดโปร ให้บอกวันหมดโปรเพื่อเร่งให้รีบซื้อ ถ้าไม่มีให้ ห้ามระบุเอง
+4. ถ้ามีคะแนนรีวิว ให้หยิบมาช่วยยืนยันความคุ้ม ถ้าประวัติราคาบอกว่าถูกสุดในรอบช่วงหนึ่ง ให้ชูเป็นจุดขาย ถ้าไม่มีข้อมูลประวัติราคา ห้ามอ้างว่าถูกที่สุด ถ้ามีวันหมดโปร ให้บอกวันหมดโปรเพื่อเร่งให้รีบซื้อ ถ้าไม่มีให้ ห้ามระบุเอง ถ้าเกมรองรับภาษาไทยหรือเล่นกับเพื่อนได้ ให้บอกด้วยเพราะคนไทยชอบ ถ้าข้อมูลไม่ได้บอก ห้ามอ้างเอง
 5. ปิดด้วยประโยคชวนกดลิงก์ แล้ววางลิงก์ดีลไว้บรรทัดสุดท้ายก่อนแฮชแท็ก
 6. ความยาวไม่เกิน 8 บรรทัด ใช้อีโมจิพอประมาณ ไม่ใช้คำหยาบ
 7. ปิดท้ายด้วยแฮชแท็ก 3-5 อัน โดยต้องมี #${siteConfig.facebookPageName}

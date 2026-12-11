@@ -5,6 +5,8 @@ export interface PostImageItem {
   cover: string;
   /** รหัสเกมบน Steam — เซิร์ฟเวอร์ใช้หาภาพปกแนวตั้ง 600×900 ของเกม */
   appId?: string;
+  /** URL ภาพปกแนวตั้งโดยตรง (เช่น Epic) — ใช้เมื่อไม่มี appId */
+  poster?: string;
   /** ราคาที่จัดรูปแล้ว เช่น "฿474.75" หรือ "ฟรี" */
   sale: string;
   normal: string;
@@ -13,7 +15,7 @@ export interface PostImageItem {
   note?: string;
 }
 
-export type PostImageKind = "deal" | "new" | "upcoming";
+export type PostImageKind = "deal" | "new" | "upcoming" | "free";
 
 export interface PostImageRequest {
   layout: "single" | "roundup";

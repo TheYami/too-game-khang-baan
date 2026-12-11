@@ -11,7 +11,7 @@ import { getRegionalPrice } from "./pricing";
 
 /* ---------- ตัวกรองด่วน ---------- */
 
-export type QuickFilterId = "bigDiscount" | "goodRating" | "cheap" | "endingSoon";
+export type QuickFilterId = "thai" | "friends" | "bigDiscount" | "goodRating" | "cheap" | "endingSoon";
 
 export interface QuickFilter {
   id: QuickFilterId;
@@ -19,6 +19,8 @@ export interface QuickFilter {
 }
 
 export const QUICK_FILTERS: QuickFilter[] = [
+  { id: "thai", label: "🇹🇭 มีภาษาไทย" },
+  { id: "friends", label: "👥 เล่นกับเพื่อน" },
   { id: "bigDiscount", label: `ลดโหด ${t.bigDiscountPercent}%+` },
   { id: "goodRating", label: `คะแนนรีวิวดี ${t.goodRatingPercent}%+` },
   {
@@ -50,18 +52,27 @@ export const DEFAULT_SORT: SortId = dealsConfig.defaultSort;
 /* ---------- เงื่อนไขที่ส่งให้เซิร์ฟเวอร์ ---------- */
 
 /**
- * คำค้น + ปุ่ม "ลดโหด" ส่งให้ /api/deals กรองที่ Steam เลย (ได้ทุกหน้าครบ)
+ * คำค้น + ปุ่ม "ลดโหด" + ภาษาไทย + เล่นกับเพื่อน + แนวเกม ส่งให้ /api/deals กรองที่เซิร์ฟเวอร์ (ได้ทุกหน้าครบ)
  * ส่วนคะแนนรีวิวและราคากรองในแอป — ดู applyQuickFilters
  */
 export function toDealsRequest(
   search: string,
   active: ReadonlySet<QuickFilterId>,
+  genre: number | null = null,
 ): DealsRequest {
   const request: DealsRequest = {};
   const q = search.trim();
   if (q) request.q = q;
   if (active.has("bigDiscount")) request.minDiscount = t.bigDiscountPercent;
+  if (active.has("thai")) request.thai = true;
+  if (active.has("friends")) request.friends = true;
+  if (genre) request.genre = genre;
   return request;
+}
+
+/** คำขอตั้งต้น (ไม่ค้น ไม่กรองที่เซิร์ฟเวอร์) — ใช้หน้าแรกที่ render มาจากเซิร์ฟเวอร์ได้ */
+export function isDefaultRequest(request: DealsRequest): boolean {
+  return !request.q && !request.minDiscount && !request.genre && !request.friends && !request.thai;
 }
 
 /* ---------- กรอง/เรียงฝั่งแอปด้วยตัวเลขร้านไทย ---------- */

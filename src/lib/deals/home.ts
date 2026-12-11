@@ -11,6 +11,12 @@ export interface DealsParams {
   minDiscount?: number;
   /** หน้าที่ขอ เริ่มที่ 0 */
   page?: number;
+  /** แนวเกม (id แท็ก Steam) */
+  genre?: number;
+  /** เฉพาะเกมเล่นกับเพื่อนได้ */
+  friends?: boolean;
+  /** เฉพาะเกมที่มีภาษาไทย */
+  thai?: boolean;
 }
 
 export interface DealsResult {
@@ -49,13 +55,31 @@ async function getStoreOrFallback(params: DealsParams): Promise<DealsResult> {
 
   if (q) {
     const found = await searchStoreDeals(q, init);
-    if (found) return { deals: found, hasMore: false };
+    if (found) return { deals: filterSearchResults(found, params), hasMore: false };
     return fromCheapShark({ ...params, q });
   }
 
   const page = await fetchStoreDeals(
-    { page: params.page ?? 0, minDiscount: params.minDiscount ?? 1 },
+    {
+      page: params.page ?? 0,
+      minDiscount: params.minDiscount ?? 1,
+      genre: params.genre,
+      friends: params.friends,
+      thai: params.thai,
+    },
     init,
   );
-  return page ?? fromCheapShark(params);
+  if (page) return page;
+  // CheapShark ไม่มีข้อมูลภาษา/แนวเกม — กรองอยู่ก็ให้ว่างไป ดีกว่าโชว์เกมที่ไม่ตรง
+  return params.genre || params.friends || params.thai ? { deals: [], hasMore: false } : fromCheapShark(params);
+}
+
+/** ผลค้นหาชื่อเกมมาจากช่องค้นหาของ Steam (กรองที่ต้นทางไม่ได้) เลยกรองตรงนี้แทน */
+function filterSearchResults(deals: Deal[], { genre, friends, thai }: DealsParams): Deal[] {
+  return deals.filter(
+    (deal) =>
+      (!genre || deal.genreIds?.includes(genre)) &&
+      (!friends || deal.playWithFriends) &&
+      (!thai || deal.hasThai),
+  );
 }

@@ -35,12 +35,14 @@ const KIND: Record<PostImageKind, { tag: string; headline: string; sub: string }
   deal: { tag: "ลดราคาบน Steam", headline: "ดีลเด็ดวันนี้", sub: "เกมลดราคาบน Steam ที่คัดมาให้แล้ว" },
   new: { tag: "ออกใหม่บน Steam", headline: "เกมออกใหม่วันนี้", sub: "เกมใหม่ที่เพิ่งลง Steam" },
   upcoming: { tag: "Nintendo Switch", headline: "เตรียมวางขาย", sub: "เกม Nintendo ที่กำลังจะมา" },
+  free: { tag: "แจกฟรี เก็บถาวร", headline: "เกมแจกฟรี", sub: "เกม PC แจกฟรีให้เก็บถาวร" },
 };
 
 const FOOTER: Record<PostImageKind, string> = {
   deal: "ราคาร้าน Steam ไทย",
   new: "ราคาร้าน Steam ไทย ณ วันวางขาย",
   upcoming: "วันวางขายตามที่ Nintendo ประกาศ",
+  free: "กดรับก่อนหมดเขต แล้วเกมเป็นของคุณถาวร",
 };
 
 const dateFormatter = new Intl.DateTimeFormat("th-TH", {
@@ -513,7 +515,7 @@ export async function renderPostImage(request: PostImageRequest): Promise<ImageR
     loadPostImageFonts(),
     Promise.all(
       request.items.map(async (item): Promise<Art> => {
-        const posterUrl = item.appId ? posters.get(item.appId) : undefined;
+        const posterUrl = (item.appId ? posters.get(item.appId) : undefined) ?? item.poster;
         if (posterUrl) {
           const src = await loadCoverDataUrl(posterUrl);
           if (src) return { src, portrait: true };

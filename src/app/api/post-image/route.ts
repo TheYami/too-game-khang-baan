@@ -8,7 +8,7 @@ import {
 
 /**
  * POST /api/post-image → PNG 1080×1350 สำหรับโพสต์ Facebook (เฉพาะแอดมิน)
- * body: { layout: "single" | "roundup", kind: "deal" | "new", items: PostImageItem[] }
+ * body: { layout: "single" | "roundup", kind: PostImageKind, items: PostImageItem[] }
  */
 
 function text(value: unknown, max: number): string {
@@ -26,6 +26,7 @@ function parseItem(raw: unknown): PostImageItem | null {
     title,
     cover: text(item.cover, 500),
     appId: /^\d{1,10}$/.test(text(item.appId, 10)) ? text(item.appId, 10) : undefined,
+    poster: text(item.poster, 500) || undefined,
     sale,
     normal: text(item.normal, 40),
     discountPercent: Number.isFinite(percent) ? Math.min(100, Math.max(0, Math.round(percent))) : 0,
@@ -38,7 +39,9 @@ function parseRequest(raw: unknown): PostImageRequest | null {
   const body = raw as Record<string, unknown>;
   const layout = body.layout === "roundup" ? "roundup" : body.layout === "single" ? "single" : null;
   const kind =
-    body.kind === "new" || body.kind === "deal" || body.kind === "upcoming" ? body.kind : null;
+    body.kind === "new" || body.kind === "deal" || body.kind === "upcoming" || body.kind === "free"
+      ? body.kind
+      : null;
   if (!layout || !kind || !Array.isArray(body.items)) return null;
 
   const limit = layout === "single" ? 1 : MAX_ROUNDUP_ITEMS;

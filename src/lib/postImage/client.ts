@@ -1,3 +1,5 @@
+import { formatFreeWindowShort, STORE_NAME } from "@/lib/freeGames/format";
+import type { FreeGame } from "@/lib/freeGames/types";
 import type { Deal } from "@/lib/cheapshark/types";
 import { formatDealEndShort } from "@/lib/deals/discountEnd";
 import { getPriceLowLabel } from "@/lib/priceHistory/label";
@@ -34,6 +36,24 @@ export function dealToPostItem(deal: Deal, regional?: RegionalPrice): PostImageI
       ]
         .filter(Boolean)
         .join(" · ") || undefined,
+  };
+}
+
+/** เกมแจกฟรี: แจกอยู่ = "ฟรี" ขีดฆ่าราคาปกติ, ยังไม่เริ่ม = โชว์วันเริ่มแจกแทน */
+export function freeGameToPostItem(game: FreeGame): PostImageItem {
+  const window = formatFreeWindowShort(game);
+  const live = game.status === "now";
+  return {
+    title: game.title,
+    cover: game.cover ?? "",
+    appId: game.appId,
+    poster: game.poster ?? undefined,
+    sale: live ? "ฟรี" : (window ?? "เร็ว ๆ นี้"),
+    normal: live ? (game.normalPrice ?? "") : "",
+    discountPercent: live && game.normalPrice ? 100 : 0,
+    note: [STORE_NAME[game.store], live && window ? `รับได้${window}` : live ? "" : "รอกดรับ"]
+      .filter(Boolean)
+      .join(" · "),
   };
 }
 

@@ -12,6 +12,7 @@ import {
   DEFAULT_SORT,
   SORT_OPTIONS,
   sortDeals,
+  isDefaultRequest,
   toDealsRequest,
   type QuickFilterId,
   type SortId,
@@ -32,6 +33,7 @@ import { RoundupToolbar } from "./RoundupToolbar";
 import { SearchBar } from "./SearchBar";
 import { SectionTabs } from "./SectionTabs";
 import { useToast } from "./ToastProvider";
+import { dealTagsConfig } from "@/config/site";
 
 interface DealsScreenProps {
   mode: "public" | "admin";
@@ -66,13 +68,14 @@ export function DealsScreen({
   const debouncedSearch = useDebouncedValue(search);
 
   const [sort, setSort] = useState<SortId>(DEFAULT_SORT);
+  const [genre, setGenre] = useState<number | null>(null);
 
   const request = useMemo<DealsRequest>(
-    () => toDealsRequest(debouncedSearch, activeFilters),
-    [debouncedSearch, activeFilters],
+    () => toDealsRequest(debouncedSearch, activeFilters, genre),
+    [debouncedSearch, activeFilters, genre],
   );
   // หน้าแรกจากเซิร์ฟเวอร์คือคำขอตั้งต้น (ไม่ค้น ไม่กรอง) จึงใช้ได้เฉพาะคำขอนั้น
-  const isInitialRequest = !request.q && !request.minDiscount;
+  const isInitialRequest = isDefaultRequest(request);
 
   const { deals, status, hasMore, updatedAt, refresh, loadMore } = useDeals(
     request,
@@ -177,31 +180,19 @@ export function DealsScreen({
             {showSkeleton ? "กำลังโหลดดีล" : `${visibleDeals.length} ดีล`}
             {updatedAt !== null && ` · อัปเดต ${timeFormatter.format(updatedAt)}`}
           </p>
-          <div className="relative">
-            <select
+          <div className="flex gap-2">
+            <SelectBox
+              label="แนวเกม"
+              value={genre === null ? "" : String(genre)}
+              onChange={(value) => setGenre(value ? Number(value) : null)}
+              options={GENRE_OPTIONS}
+            />
+            <SelectBox
+              label="เรียงลำดับ"
               value={sort}
-              onChange={(event) => setSort(event.target.value as SortId)}
-              aria-label="เรียงลำดับ"
-              className="h-11 appearance-none rounded-xl border border-cabinet-600 bg-cabinet-800 pr-10 pl-4 text-sm font-medium text-cream focus:border-ember-400 focus:ring-2 focus:ring-ember-400/30 focus:outline-none"
-            >
-              {SORT_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-cream-dim"
-              aria-hidden
-            >
-              <path d="m6 9 6 6 6-6" />
-            </svg>
+              onChange={(value) => setSort(value as SortId)}
+              options={SORT_OPTIONS.map((option) => ({ value: option.id, label: option.label }))}
+            />
           </div>
         </div>
 
@@ -270,5 +261,51 @@ export function DealsScreen({
         )}
       </main>
     </>
+  );
+}
+
+const GENRE_OPTIONS = [
+  { value: "", label: "ทุกแนวเกม" },
+  ...dealTagsConfig.genres.map((item) => ({ value: String(item.id), label: item.label })),
+];
+
+function SelectBox({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <div className="relative">
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-label={label}
+        className="h-11 max-w-44 appearance-none truncate rounded-xl border border-cabinet-600 bg-cabinet-800 pr-9 pl-3 text-sm font-medium text-cream focus:border-ember-400 focus:ring-2 focus:ring-ember-400/30 focus:outline-none"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-cream-dim"
+        aria-hidden
+      >
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    </div>
   );
 }

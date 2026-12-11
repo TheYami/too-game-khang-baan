@@ -151,3 +151,46 @@ export const priceHistoryConfig = {
   readRevalidateSeconds: 30 * 60,
   redisKey: "tgkb:price-low",
 } as const;
+
+export const freeGamesConfig = {
+  /** ดึงรายการเกมแจกฟรีใหม่ทุก 1 ชั่วโมง (Epic เปลี่ยนเกมตอนห้าทุ่มเวลาไทย) */
+  revalidateSeconds: 60 * 60,
+  epicPromotionsUrl:
+    "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=th&country=TH&allowCountries=TH",
+  epicStoreBase: "https://store.epicgames.com/th",
+  /** ไล่หาเกมลด 100% บน Steam จากเกมลดราคาขายดีกี่อันดับแรก (ทีละ 100) */
+  steamScanTop: 1000,
+} as const;
+
+export const dealTagsConfig = {
+  /** ELanguage ของ Steam: 9 = ภาษาไทย */
+  thaiLanguageId: 9,
+  /** แท็ก Steam ที่นับว่า "เล่นกับเพื่อนได้": เล่นแบบร่วมมือกัน, ผู้เล่นหลายคน */
+  friendsTagIds: [1685, 3859],
+  /** หมวดผู้เล่นของ Steam ที่นับว่าเล่นกับเพื่อนได้ (ใช้ติดป้ายบนการ์ด) */
+  friendsCategoryIds: [1, 9, 24, 27, 36, 37, 38, 39, 47, 48, 49],
+  /** แนวเกมให้เลือก (id = แท็กของ Steam) */
+  genres: [
+    { id: 19, label: "แอ็กชัน" },
+    { id: 21, label: "ผจญภัย" },
+    { id: 122, label: "RPG" },
+    { id: 9, label: "วางแผน" },
+    { id: 599, label: "จำลองสถานการณ์" },
+    { id: 1667, label: "สยองขวัญ" },
+    { id: 1662, label: "เอาชีวิตรอด" },
+    { id: 1695, label: "โลกเปิด" },
+    { id: 1663, label: "ยิง FPS" },
+    { id: 1743, label: "ต่อสู้" },
+    { id: 699, label: "แข่งรถ" },
+    { id: 701, label: "กีฬา" },
+    { id: 1664, label: "ปริศนา" },
+    { id: 1716, label: "โร้กไลก์" },
+    { id: 29482, label: "โซลส์ไลก์" },
+    { id: 597, label: "เล่นชิล" },
+    { id: 492, label: "อินดี้" },
+  ],
+  /** ตอนกรองภาษาไทย ไล่ดูทีละกี่เกมต่อหน้า (Steam กรองภาษาไม่ได้ ต้องคัดเอง) */
+  thaiScanPageSize: 100,
+} as const;
+
+export type GenreId = (typeof dealTagsConfig.genres)[number]["id"];

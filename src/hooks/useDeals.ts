@@ -15,6 +15,9 @@ export type DealsStatus =
 export interface DealsRequest {
   q?: string;
   minDiscount?: number;
+  genre?: number;
+  friends?: boolean;
+  thai?: boolean;
 }
 
 interface DealsState {
@@ -43,6 +46,9 @@ async function fetchPage(
   const params = new URLSearchParams({ page: String(page) });
   if (request.q) params.set("q", request.q);
   if (request.minDiscount) params.set("minDiscount", String(request.minDiscount));
+  if (request.genre) params.set("genre", String(request.genre));
+  if (request.friends) params.set("friends", "1");
+  if (request.thai) params.set("thai", "1");
 
   const response = await fetch(`/api/deals?${params.toString()}`, { signal });
   if (!response.ok) throw new Error(`/api/deals ตอบกลับ ${response.status}`);

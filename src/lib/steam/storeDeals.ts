@@ -1,4 +1,4 @@
-import { dealsConfig, featuredConfig, gachaConfig, steamConfig } from "@/config/site";
+import { dealTagsConfig, dealsConfig, featuredConfig, gachaConfig, steamConfig } from "@/config/site";
 import type { Deal } from "@/lib/cheapshark/types";
 
 /**
@@ -34,6 +34,9 @@ export interface StoreItem {
   release?: { steam_release_date?: number; is_coming_soon?: boolean };
   screenshots?: { all_ages_screenshots?: { filename?: string }[] };
   is_free?: boolean;
+  supported_languages?: { elanguage?: number; supported?: boolean; subtitles?: boolean }[];
+  tagids?: number[];
+  categories?: { supported_player_categoryids?: number[] };
   reviews?: {
     summary_filtered?: {
       review_count?: number;
@@ -57,7 +60,27 @@ function discountEnd(item: StoreItem): number | undefined {
   return ends.length > 0 ? Math.min(...ends) : undefined;
 }
 
-const DATA_REQUEST = { include_assets: true, include_reviews: true };
+const DATA_REQUEST = {
+  include_assets: true,
+  include_reviews: true,
+  include_basic_info: true, // หมวดผู้เล่น (co-op / multiplayer)
+  include_supported_languages: true,
+  include_tag_count: 20,
+};
+
+const GENRE_IDS = new Set<number>(dealTagsConfig.genres.map((genre) => genre.id));
+
+function hasThai(item: StoreItem): boolean {
+  return (item.supported_languages ?? []).some(
+    (language) =>
+      language.elanguage === dealTagsConfig.thaiLanguageId && (language.supported || language.subtitles),
+  );
+}
+
+function playWithFriends(item: StoreItem): boolean {
+  const ids: readonly number[] = dealTagsConfig.friendsCategoryIds;
+  return (item.categories?.supported_player_categoryids ?? []).some((id) => ids.includes(id));
+}
 
 export function context() {
   return {
@@ -110,6 +133,9 @@ export function toDeal(item: StoreItem, hot: boolean): Deal | null {
     storeUrl: `https://store.steampowered.com/app/${appId}/`,
     hot,
     discountEndsAt: discount > 0 ? discountEnd(item) : undefined,
+    hasThai: hasThai(item),
+    playWithFriends: playWithFriends(item),
+    genreIds: (item.tagids ?? []).filter((id) => GENRE_IDS.has(id)),
   };
 }
 
@@ -129,12 +155,39 @@ export interface StoreDealsPage {
   hasMore: boolean;
 }
 
-/** เกมที่กำลังลดราคา เรียงตามยอดขาย ทีละหน้า (page เริ่มที่ 0) */
-export function fetchStoreDeals(
-  { page = 0, minDiscount = 1 }: { page?: number; minDiscount?: number },
+export interface StoreDealsFilters {
+  /** แนวเกม (id แท็ก Steam) */
+  genre?: number;
+  /** เฉพาะเกมเล่นกับเพื่อนได้ */
+  friends?: boolean;
+  /** เฉพาะเกมที่มีภาษาไทย */
+  thai?: boolean;
+}
+
+/**
+ * เกมที่กำลังลดราคา เรียงตามยอดขาย ทีละหน้า (page เริ่มที่ 0)
+ * แนวเกม/เล่นกับเพื่อน กรองที่ Steam เลย · ภาษาไทย Steam กรองให้ไม่ได้
+ * เลยไล่ทีละ 100 เกมแล้วคัดเอง (หน้าหนึ่งจะได้ไม่ครบ 20 แต่กดโหลดเพิ่มได้)
+ */
+export async function fetchStoreDeals(
+  {
+    page = 0,
+    minDiscount = 1,
+    genre,
+    friends,
+    thai,
+  }: { page?: number; minDiscount?: number } & StoreDealsFilters,
   init: RequestInit = {},
 ): Promise<StoreDealsPage | null> {
-  return queryDiscounted(page * dealsConfig.pageSize, dealsConfig.pageSize, minDiscount, init);
+  const tagGroups: number[][] = [];
+  if (genre) tagGroups.push([genre]);
+  if (friends) tagGroups.push([...dealTagsConfig.friendsTagIds]);
+
+  // แท็กเล่นกับเพื่อนของ Steam กว้างกว่าหมวดผู้เล่น — คัดซ้ำให้ตรงกับป้ายบนการ์ด
+  const keep = (deal: Deal) => (!thai || deal.hasThai) && (!friends || deal.playWithFriends);
+  const size = thai ? dealTagsConfig.thaiScanPageSize : dealsConfig.pageSize;
+  const result = await queryDiscounted(page * size, size, minDiscount, init, tagGroups);
+  return result && { ...result, deals: result.deals.filter(keep) };
 }
 
 /** ช่วงอันดับขายดีที่ลดราคาอยู่ (start/count ตามอันดับ, count สูงสุด 100 ต่อคำขอ) */
@@ -143,6 +196,8 @@ export async function queryDiscounted(
   count: number,
   minDiscount: number,
   init: RequestInit,
+  /** แต่ละกลุ่ม = ต้องมีอย่างน้อยหนึ่งแท็ก, ทุกกลุ่มต้องผ่าน */
+  tagGroups: number[][] = [],
 ): Promise<StoreDealsPage | null> {
   const body = await callApi<{
     response?: { metadata?: { total_matching_records?: number }; store_items?: StoreItem[] };
@@ -158,6 +213,9 @@ export async function queryDiscounted(
           type_filters: { include_games: true },
           price_filters: { min_discount_percent: Math.max(1, minDiscount) },
           content_descriptors_excluded: featuredConfig.excludedContentDescriptors,
+          ...(tagGroups.length > 0 && {
+            tagids_must_match: tagGroups.map((tagids) => ({ tagids })),
+          }),
         },
       },
       context: context(),
@@ -172,7 +230,10 @@ export async function queryDiscounted(
     .map((item, index) =>
       hasExcludedContent(item)
         ? null
-        : toDeal(item, start + index < featuredConfig.hotRankLimit && minDiscount <= 1),
+        : toDeal(
+            item,
+            start + index < featuredConfig.hotRankLimit && minDiscount <= 1 && tagGroups.length === 0,
+          ),
     )
     .filter((deal): deal is Deal => deal !== null);
 

@@ -56,6 +56,12 @@ export interface Deal {
   cover?: string;
   /** เวลาหมดโปร (unix วินาที) — มีเฉพาะ source = "steam" */
   discountEndsAt?: number;
+  /** รองรับภาษาไทย (เมนูหรือซับ) — มีเฉพาะ source = "steam" */
+  hasThai?: boolean;
+  /** เล่นกับเพื่อนได้ (co-op / ผู้เล่นหลายคน) — มีเฉพาะ source = "steam" */
+  playWithFriends?: boolean;
+  /** แนวเกมที่ตรงกับตัวเลือกในเว็บ (id แท็ก Steam) — มีเฉพาะ source = "steam" */
+  genreIds?: number[];
   /** ราคาบาทต่ำสุดที่เว็บเราเคยเก็บได้ — มีเฉพาะเกม Steam ที่เคยติดอันดับ */
   priceLow?: PriceLow;
 }
