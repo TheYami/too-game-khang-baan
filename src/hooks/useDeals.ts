@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dealsConfig } from "@/config/site";
-import { fetchDeals } from "@/lib/cheapshark/client";
-import type { Deal, DealsQuery } from "@/lib/cheapshark/types";
+import type { Deal } from "@/lib/cheapshark/types";
 
 export type DealsStatus =
   | "loading" // โหลดครั้งแรก / เปลี่ยนเงื่อนไข ยังไม่มีอะไรให้โชว์
@@ -12,10 +11,11 @@ export type DealsStatus =
   | "ready"
   | "error";
 
-/** สิ่งที่ขอ: เกมฮิตจาก Steam (ผ่าน /api/deals ของเรา) หรือคลังดีลของ CheapShark ตามเงื่อนไข */
-export type DealsRequest =
-  | { source: "featured" }
-  | { source: "cheapshark"; query: DealsQuery };
+/** เงื่อนไขที่ส่งให้ /api/deals — ไม่มีอะไรเลย = เกมลดราคาเรียงตามยอดขาย */
+export interface DealsRequest {
+  q?: string;
+  minDiscount?: number;
+}
 
 interface DealsState {
   deals: Deal[];
@@ -40,30 +40,32 @@ async function fetchPage(
   page: number,
   signal: AbortSignal,
 ): Promise<Page> {
-  if (request.source === "featured") {
-    // รายการเกมฮิตมาครบในหน้าเดียว ไม่มีหน้าถัดไป
-    const response = await fetch("/api/deals", { signal });
-    if (!response.ok) throw new Error(`/api/deals ตอบกลับ ${response.status}`);
-    const body = (await response.json()) as { deals?: Deal[] };
-    return { deals: body.deals ?? [], hasMore: false };
-  }
+  const params = new URLSearchParams({ page: String(page) });
+  if (request.q) params.set("q", request.q);
+  if (request.minDiscount) params.set("minDiscount", String(request.minDiscount));
 
-  const deals = await fetchDeals({ ...request.query, pageNumber: page }, { signal });
-  return { deals, hasMore: deals.length >= dealsConfig.pageSize };
+  const response = await fetch(`/api/deals?${params.toString()}`, { signal });
+  if (!response.ok) throw new Error(`/api/deals ตอบกลับ ${response.status}`);
+  const body = (await response.json()) as Partial<Page>;
+  return { deals: body.deals ?? [], hasMore: Boolean(body.hasMore) };
 }
 
 /**
  * ดึงดีลตามคำขอ + โหลดเพิ่ม + รีเฟรชอัตโนมัติ
- * initialDeals คือข้อมูลที่เซิร์ฟเวอร์ render มาให้ก่อน (ใช้ได้กับรายการเกมฮิตเท่านั้น)
+ * initialDeals คือหน้าแรกที่เซิร์ฟเวอร์ render มาให้ก่อน (ของคำขอตั้งต้นเท่านั้น)
  */
-export function useDeals(request: DealsRequest, initialDeals: Deal[] = []) {
+export function useDeals(
+  request: DealsRequest,
+  initialDeals: Deal[] = [],
+  initialHasMore = false,
+) {
   const requestKey = JSON.stringify(request);
 
   const [state, setState] = useState<DealsState>({
     deals: initialDeals,
     status: initialDeals.length > 0 ? "refreshing" : "loading",
     page: 0,
-    hasMore: false,
+    hasMore: initialHasMore,
     updatedAt: null,
   });
 

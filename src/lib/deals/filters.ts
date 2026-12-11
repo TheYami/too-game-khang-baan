@@ -3,13 +3,15 @@ import {
   quickFilterThresholds as t,
   steamConfig,
 } from "@/config/site";
-import type { Deal, DealsQuery } from "@/lib/cheapshark/types";
+import type { DealsRequest } from "@/hooks/useDeals";
+import type { Deal } from "@/lib/cheapshark/types";
 import type { RegionalPriceMap } from "@/lib/steam/types";
+import { isEndingSoon } from "./discountEnd";
 import { getRegionalPrice } from "./pricing";
 
 /* ---------- ตัวกรองด่วน ---------- */
 
-export type QuickFilterId = "bigDiscount" | "goodRating" | "cheap";
+export type QuickFilterId = "bigDiscount" | "goodRating" | "cheap" | "endingSoon";
 
 export interface QuickFilter {
   id: QuickFilterId;
@@ -23,71 +25,43 @@ export const QUICK_FILTERS: QuickFilter[] = [
     id: "cheap",
     label: `ราคาไม่เกิน ${steamConfig.currencySymbol}${t.cheapPriceThb}`,
   },
+  { id: "endingSoon", label: "⏰ ใกล้หมดโปร" },
 ];
 
 /* ---------- การเรียงลำดับ ---------- */
 
-export type SortId = "recommended" | "savings" | "reviews" | "price";
+export type SortId = "recommended" | "savings" | "reviews" | "price" | "ending";
 
 export interface SortOption {
   id: SortId;
   label: string;
-  /** ค่า sortBy ที่ส่งให้ CheapShark (ใช้เฉพาะตอนดึงจาก CheapShark) */
-  apiSortBy: string;
 }
 
 export const SORT_OPTIONS: SortOption[] = [
-  { id: "recommended", label: "เกมฮิตแนะนำ", apiSortBy: "Metacritic" },
-  { id: "savings", label: "ลดเยอะสุด (%)", apiSortBy: "Savings" },
-  { id: "reviews", label: "คะแนนรีวิวสูงสุด", apiSortBy: "Reviews" },
-  { id: "price", label: "ราคาถูกสุด", apiSortBy: "Price" },
+  { id: "recommended", label: "ขายดีสุด" },
+  { id: "savings", label: "ลดเยอะสุด (%)" },
+  { id: "reviews", label: "คะแนนรีวิวสูงสุด" },
+  { id: "price", label: "ราคาถูกสุด" },
+  { id: "ending", label: "ใกล้หมดโปรก่อน" },
 ];
 
 export const DEFAULT_SORT: SortId = dealsConfig.defaultSort;
 
-/* ---------- แหล่งข้อมูล ---------- */
+/* ---------- เงื่อนไขที่ส่งให้เซิร์ฟเวอร์ ---------- */
 
 /**
- * "featured"   = เกมฮิตลดราคาจากร้าน Steam ไทย ผ่าน /api/deals (รายการหลักของหน้าแรก)
- * "cheapshark" = คลังดีลทั้งหมดของ CheapShark เรียงตามคะแนน Metacritic
+ * คำค้น + ปุ่ม "ลดโหด" ส่งให้ /api/deals กรองที่ Steam เลย (ได้ทุกหน้าครบ)
+ * ส่วนคะแนนรีวิวและราคากรองในแอป — ดู applyQuickFilters
  */
-export type DealsSource = "featured" | "cheapshark";
-
-/**
- * เลือกแหล่งข้อมูล: ปกติโชว์เกมฮิตจาก Steam
- * พอผู้ใช้ค้นหา หรือกด "ลดโหด" ซึ่งรายการเกมฮิต (มีแค่สิบกว่าเกม) ตอบไม่พอ จึงสลับไปคลังใหญ่ของ CheapShark
- */
-export function resolveSource(
+export function toDealsRequest(
   search: string,
   active: ReadonlySet<QuickFilterId>,
-): DealsSource {
-  return search.trim() || active.has("bigDiscount") ? "cheapshark" : "featured";
-}
-
-/**
- * แปลงคำค้น + ปุ่มกรอง + การเรียง เป็นเงื่อนไขของ CheapShark
- * ส่งให้ API เฉพาะเงื่อนไขที่ไม่ขึ้นกับประเทศ (ชื่อเกม, คะแนนรีวิว, การเรียง)
- * ส่วนราคาและส่วนลดกรองฝั่งแอปด้วยตัวเลขของร้านไทย — ดู applyQuickFilters
- */
-export function toDealsQuery(
-  search: string,
-  active: ReadonlySet<QuickFilterId>,
-  sort: SortId = DEFAULT_SORT,
-): DealsQuery {
-  const option = SORT_OPTIONS.find((o) => o.id === sort) ?? SORT_OPTIONS[0];
-  const query: DealsQuery = { sortBy: option.apiSortBy };
-
-  const title = search.trim();
-  if (title) query.title = title;
-
-  // ค้นด้วยชื่อ = อยากเจอเกมนั้นจริง ๆ จึงไม่กรองคะแนนขั้นต่ำ (ยกเว้นกดปุ่มกรองเอง)
-  const ratingFloor = Math.max(
-    title ? 0 : dealsConfig.minSteamRating,
-    active.has("goodRating") ? t.goodRatingPercent : 0,
-  );
-  if (ratingFloor > 0) query.steamRating = ratingFloor;
-
-  return query;
+): DealsRequest {
+  const request: DealsRequest = {};
+  const q = search.trim();
+  if (q) request.q = q;
+  if (active.has("bigDiscount")) request.minDiscount = t.bigDiscountPercent;
+  return request;
 }
 
 /* ---------- กรอง/เรียงฝั่งแอปด้วยตัวเลขร้านไทย ---------- */
@@ -119,6 +93,7 @@ export function applyQuickFilters(
   prices: RegionalPriceMap = {},
 ): Deal[] {
   if (active.size === 0) return deals;
+  const now = Date.now();
   return deals.filter((deal) => {
     if (
       active.has("bigDiscount") &&
@@ -133,15 +108,15 @@ export function applyQuickFilters(
       return false;
     }
     if (active.has("cheap") && !isCheap(deal, prices)) return false;
+    if (active.has("endingSoon") && !isEndingSoon(deal.discountEndsAt, now)) return false;
     return true;
   });
 }
 
 /**
  * จัดลำดับสุดท้ายก่อนโชว์
- * - เกมฮิตแนะนำ: คงลำดับจากแหล่งข้อมูล (ลำดับของ Steam หรือคะแนน Metacritic)
- * - ที่เหลือ: เรียงในแอปด้วยตัวเลขร้านไทย ให้ตรงกับที่โชว์บนการ์ด
- *   (รายการเกมฮิตจาก Steam ไม่ได้เรียงมาให้ จึงต้องเรียงเองทุกแบบ)
+ * - ขายดีสุด: คงลำดับจาก Steam (ตอนค้นหาคือลำดับความเกี่ยวข้อง)
+ * - ที่เหลือ: เรียงในแอปด้วยตัวเลขร้านไทย เฉพาะเกมที่โหลดมาแล้ว ให้ตรงกับที่โชว์บนการ์ด
  */
 export function sortDeals(
   deals: Deal[],
@@ -153,6 +128,8 @@ export function sortDeals(
   const keyOf = (deal: Deal): number => {
     if (sort === "savings") return -effectiveSavings(deal, prices);
     if (sort === "reviews") return -(deal.steamRatingPercent ?? 0);
+    // ดีลที่ไม่รู้วันหมดโปรไปอยู่ท้าย
+    if (sort === "ending") return deal.discountEndsAt ?? Number.MAX_SAFE_INTEGER;
     return effectivePriceThb(deal, prices);
   };
 

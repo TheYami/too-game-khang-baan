@@ -25,6 +25,7 @@ function parseItem(raw: unknown): PostImageItem | null {
   return {
     title,
     cover: text(item.cover, 500),
+    appId: /^\d{1,10}$/.test(text(item.appId, 10)) ? text(item.appId, 10) : undefined,
     sale,
     normal: text(item.normal, 40),
     discountPercent: Number.isFinite(percent) ? Math.min(100, Math.max(0, Math.round(percent))) : 0,
@@ -36,7 +37,8 @@ function parseRequest(raw: unknown): PostImageRequest | null {
   if (!raw || typeof raw !== "object") return null;
   const body = raw as Record<string, unknown>;
   const layout = body.layout === "roundup" ? "roundup" : body.layout === "single" ? "single" : null;
-  const kind = body.kind === "new" ? "new" : body.kind === "deal" ? "deal" : null;
+  const kind =
+    body.kind === "new" || body.kind === "deal" || body.kind === "upcoming" ? body.kind : null;
   if (!layout || !kind || !Array.isArray(body.items)) return null;
 
   const limit = layout === "single" ? 1 : MAX_ROUNDUP_ITEMS;

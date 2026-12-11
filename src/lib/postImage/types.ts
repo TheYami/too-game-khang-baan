@@ -1,8 +1,10 @@
 /** ข้อมูลที่หน้าแอดมินส่งไปวาดรูปโพสต์ — ส่งเป็นข้อความที่จัดรูปแล้ว รูปจะได้ตรงกับการ์ดเป๊ะ */
 export interface PostImageItem {
   title: string;
-  /** URL รูปปก (ต้องเป็นโดเมนของ Steam/CheapShark) */
+  /** URL รูปปกแนวนอน (ต้องเป็นโดเมนของ Steam/CheapShark) — ใช้เมื่อหาภาพแนวตั้งไม่ได้ */
   cover: string;
+  /** รหัสเกมบน Steam — เซิร์ฟเวอร์ใช้หาภาพปกแนวตั้ง 600×900 ของเกม */
+  appId?: string;
   /** ราคาที่จัดรูปแล้ว เช่น "฿474.75" หรือ "ฟรี" */
   sale: string;
   normal: string;
@@ -11,7 +13,7 @@ export interface PostImageItem {
   note?: string;
 }
 
-export type PostImageKind = "deal" | "new";
+export type PostImageKind = "deal" | "new" | "upcoming";
 
 export interface PostImageRequest {
   layout: "single" | "roundup";

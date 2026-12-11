@@ -1,5 +1,5 @@
 import { siteConfig } from "@/config/site";
-import { withAffiliateTag } from "@/lib/deals/links";
+import { gamePageUrl } from "@/lib/deals/links";
 import {
   formatDiscountEnd,
   formatRelease,
@@ -34,7 +34,7 @@ function describeGame(game: NewRelease): string {
     lines.push(`- ผู้พัฒนา: ${game.developers.join(", ")}`);
   }
   if (game.description) lines.push(`- คำโปรยจากหน้าร้าน: ${game.description}`);
-  lines.push(`- ลิงก์ร้านค้า: ${withAffiliateTag(game.storeUrl)}`);
+  lines.push(`- ลิงก์ร้านค้า: ${gamePageUrl(game.appId)}`);
   return lines.join("\n");
 }
 

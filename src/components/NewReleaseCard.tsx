@@ -1,7 +1,8 @@
 "use client";
 
 import { newReleasesConfig } from "@/config/site";
-import { withAffiliateTag } from "@/lib/deals/links";
+import Link from "next/link";
+import { gamePagePath, withAffiliateTag } from "@/lib/deals/links";
 import {
   formatDiscountEnd,
   formatRelease,
@@ -56,7 +57,9 @@ export function NewReleaseCard({ game, today, admin }: NewReleaseCardProps) {
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="space-y-1">
           <h2 className="line-clamp-2 text-base leading-snug font-semibold text-cream">
-            {game.title}
+            <Link href={gamePagePath(game.appId)} className="hover:text-gold-300">
+              {game.title}
+            </Link>
           </h2>
           {released && (
             <p className="text-xs text-cream-dim">วางขาย {released}</p>

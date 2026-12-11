@@ -1,3 +1,4 @@
+import type { PriceLow } from "@/lib/priceHistory/types";
 import type { RegionalPrice } from "@/lib/steam/types";
 
 /** รูปข้อมูลดิบจาก CheapShark (ทุกค่าเป็น string) */
@@ -49,8 +50,14 @@ export interface Deal {
   regional?: RegionalPrice;
   /** ลิงก์หน้าร้านโดยตรง (มีเฉพาะ source = "steam") */
   storeUrl?: string;
+  /** true = เกมขายดีอันดับต้น ๆ (ติดป้าย "เกมฮิตลดราคา") */
+  hot?: boolean;
   /** รูปปกขนาดใหญ่ที่แหล่งข้อมูลให้มา */
   cover?: string;
+  /** เวลาหมดโปร (unix วินาที) — มีเฉพาะ source = "steam" */
+  discountEndsAt?: number;
+  /** ราคาบาทต่ำสุดที่เว็บเราเคยเก็บได้ — มีเฉพาะเกม Steam ที่เคยติดอันดับ */
+  priceLow?: PriceLow;
 }
 
 export interface DealsQuery {

@@ -3,7 +3,7 @@
  * ตัววาดรูป (satori) ไม่มีฟอนต์ไทยในตัวและอ่าน woff2 ไม่ได้ จึงโหลด woff จาก Fontsource
  */
 
-type FontWeight = 400 | 700;
+type FontWeight = 400 | 700 | 800;
 
 interface FontSpec {
   name: string;
@@ -14,6 +14,8 @@ interface FontSpec {
 const FONT_BASE = "https://cdn.jsdelivr.net/fontsource/fonts";
 
 const FONTS: FontSpec[] = [
+  { name: "Prompt", weight: 800, file: "prompt@5.2.8/latin-800-normal.woff" },
+  { name: "Prompt", weight: 800, file: "prompt@5.2.8/thai-800-normal.woff" },
   { name: "Prompt", weight: 700, file: "prompt@5.2.8/latin-700-normal.woff" },
   { name: "Prompt", weight: 700, file: "prompt@5.2.8/thai-700-normal.woff" },
   { name: "Prompt", weight: 400, file: "prompt@5.2.8/latin-400-normal.woff" },
@@ -55,7 +57,7 @@ export function loadPostImageFonts(): Promise<LoadedFont[]> {
   return fontsPromise;
 }
 
-const ALLOWED_IMAGE_HOSTS = ["steamstatic.com", "steampowered.com", "cheapshark.com"];
+const ALLOWED_IMAGE_HOSTS = ["steamstatic.com", "steampowered.com", "cheapshark.com", "nintendo.com", "nintendo.eu"];
 
 function isAllowedImageUrl(raw: string): boolean {
   try {
@@ -84,4 +86,46 @@ export async function loadCoverDataUrl(raw: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+interface AssetItem {
+  appid?: number;
+  assets?: { asset_url_format?: string; library_capsule_2x?: string; library_capsule?: string };
+}
+
+/**
+ * ภาพปกแนวตั้ง 600×900 (@2x) ของแต่ละเกม จาก IStoreBrowseService — ขอทีเดียวทุกเกม
+ * (path ตรงแบบ library_600x900.jpg ใช้ไม่ได้ทุกเกมแล้ว ต้องอ่านชื่อไฟล์จริงจาก API)
+ */
+export async function resolvePosterUrls(appIds: string[]): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  const ids = [...new Set(appIds)].filter(Boolean);
+  if (ids.length === 0) return result;
+
+  const input = {
+    ids: ids.map((appid) => ({ appid: Number(appid) })),
+    context: { language: "english", country_code: "TH" },
+    data_request: { include_assets: true },
+  };
+  try {
+    const response = await fetch(
+      `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`,
+      { next: { revalidate: 86400 } },
+    );
+    if (!response.ok) return result;
+    const body = (await response.json()) as { response?: { store_items?: AssetItem[] } };
+    for (const item of body.response?.store_items ?? []) {
+      const format = item.assets?.asset_url_format;
+      const file = item.assets?.library_capsule_2x ?? item.assets?.library_capsule;
+      if (item.appid && format && file) {
+        result.set(
+          String(item.appid),
+          `https://shared.akamai.steamstatic.com/store_item_assets/${format.replace("${FILENAME}", file)}`,
+        );
+      }
+    }
+  } catch {
+    // ไม่มีภาพแนวตั้ง = ใช้ปกแนวนอนแทน
+  }
+  return result;
 }

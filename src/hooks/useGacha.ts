@@ -1,55 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { gachaConfig, steamConfig } from "@/config/site";
-import { fetchDeals } from "@/lib/cheapshark/client";
+import { gachaConfig } from "@/config/site";
 import type { Deal } from "@/lib/cheapshark/types";
-import { effectivePriceThb } from "@/lib/deals/filters";
-import { requestRegionalPrices } from "@/lib/steam/clientPrices";
-import type { RegionalPrice, RegionalPriceMap } from "@/lib/steam/types";
+import type { RegionalPrice } from "@/lib/steam/types";
 
 export type GachaStatus = "idle" | "loading" | "rolling" | "result" | "empty";
 
 interface Pool {
   deals: Deal[];
-  prices: RegionalPriceMap;
 }
 
-const EMPTY_POOL: Pool = { deals: [], prices: {} };
+const EMPTY_POOL: Pool = { deals: [] };
 
 function pickRandom<T>(items: readonly T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-/** ดึงกองเกมรีวิวดีมาเตรียมสุ่ม — budgetThb 0 = ไม่จำกัดงบ */
+/** ดึงกองเกมรีวิวดีจากร้าน Steam ไทยมาเตรียมสุ่ม (กรองงบที่เซิร์ฟเวอร์แล้ว) — budgetThb 0 = ไม่จำกัดงบ */
 async function loadPool(budgetThb: number): Promise<Pool> {
-  // ราคาไทยมักถูกกว่าแปลงจาก USD ตรง ๆ จึงเผื่อเพดาน USD ไว้กว้างกว่างบ แล้วค่อยกรองด้วยราคาบาทจริง
-  const upperPrice =
-    budgetThb > 0
-      ? Math.min(
-          gachaConfig.upperPriceUsd,
-          Math.ceil((budgetThb / steamConfig.approxThbPerUsd) * 2.5),
-        )
-      : gachaConfig.upperPriceUsd;
-
-  const deals = await fetchDeals({
-    sortBy: "DealRating",
-    steamRating: gachaConfig.minSteamRating,
-    pageSize: gachaConfig.poolSize,
-    upperPrice,
-  });
-
-  const appIds = deals
-    .map((deal) => deal.steamAppId)
-    .filter((id): id is string => Boolean(id));
-  const prices = await requestRegionalPrices(appIds);
-
-  const inBudget =
-    budgetThb > 0
-      ? deals.filter((deal) => effectivePriceThb(deal, prices) <= budgetThb)
-      : deals;
-
-  return { deals: inBudget, prices };
+  const response = await fetch(`/api/gacha?budget=${budgetThb}`);
+  if (!response.ok) throw new Error(`/api/gacha ตอบกลับ ${response.status}`);
+  const body = (await response.json()) as { deals?: Deal[] };
+  return { deals: body.deals ?? [] };
 }
 
 /**
@@ -61,7 +34,6 @@ export function useGacha() {
   const [status, setStatus] = useState<GachaStatus>("idle");
   const [deal, setDeal] = useState<Deal | null>(null);
   const [reelTitle, setReelTitle] = useState("");
-  const [prices, setPrices] = useState<RegionalPriceMap>({});
 
   const pools = useRef(new Map<number, Promise<Pool>>());
   const seen = useRef(new Map<number, Set<string>>());
@@ -100,7 +72,6 @@ export function useGacha() {
         setStatus("empty");
         return;
       }
-      setPrices(pool.prices);
 
       const seenIds = seen.current.get(budgetThb) ?? new Set<string>();
       seen.current.set(budgetThb, seenIds);
@@ -140,8 +111,8 @@ export function useGacha() {
 
   useEffect(() => stop, [stop]);
 
-  const regionalPrice: RegionalPrice | undefined =
-    deal?.steamAppId ? prices[deal.steamAppId] : undefined;
+  // เกมจาก Steam มีราคาบาทติดมาในตัวเลย
+  const regionalPrice: RegionalPrice | undefined = deal?.regional;
 
   return { status, deal, reelTitle, regionalPrice, roll, stop };
 }

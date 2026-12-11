@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { featuredConfig } from "@/config/site";
 import type { Deal } from "@/lib/cheapshark/types";
+import { useNow } from "@/hooks/useNow";
+import { formatDealEnd, formatTimeLeft, isEndingSoon } from "@/lib/deals/discountEnd";
 import { getCoverUrl } from "@/lib/deals/format";
-import { buildDealUrl } from "@/lib/deals/links";
+import { buildDealUrl, gamePagePath } from "@/lib/deals/links";
 import { getDisplayPrice } from "@/lib/deals/pricing";
+import { getPriceLowLabel } from "@/lib/priceHistory/label";
 import type { RegionalPrice } from "@/lib/steam/types";
 import { AdminCardActions, SelectToggle, type AdminCardState } from "./AdminCardTools";
 
@@ -23,10 +27,32 @@ function ratingTone(percent: number): string {
   return "bg-red-400/15 text-red-300";
 }
 
+/** เกม Steam กดปก/ชื่อไปหน้าเกมบนเว็บเรา เกมอื่นไม่มีหน้า */
+function GameLink({
+  appId,
+  className,
+  children,
+}: {
+  appId: string | null;
+  className?: string;
+  children: ReactNode;
+}) {
+  if (!appId) return <div className={className}>{children}</div>;
+  return (
+    <Link href={gamePagePath(appId)} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 export function DealCard({ deal, regionalPrice, admin }: DealCardProps) {
   const price = getDisplayPrice(deal, regionalPrice);
   const [cover, setCover] = useState(() => getCoverUrl(deal));
   const imgRef = useRef<HTMLImageElement>(null);
+  const now = useNow();
+  const endsAt = deal.discountEndsAt;
+  const endingSoon = now !== null && isEndingSoon(endsAt, now);
+  const lowLabel = getPriceLowLabel(deal.priceLow, (regionalPrice ?? deal.regional)?.sale);
   const useThumb = () => setCover(deal.thumb);
 
   // รูปที่พังไปก่อน React ทำงาน (ตอน SSR) จะไม่ยิง onError จึงเช็คซ้ำตอน mount
@@ -39,21 +65,28 @@ export function DealCard({ deal, regionalPrice, admin }: DealCardProps) {
     <article className="flex flex-col overflow-hidden rounded-2xl border border-cabinet-700 bg-cabinet-800 shadow-lg shadow-black/20">
       <div className="relative aspect-[460/215] bg-cabinet-700">
         {/* ใช้ <img> ธรรมดา เพื่อให้ export เป็น static/Capacitor ได้โดยไม่ต้องมี image server */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          ref={imgRef}
-          src={cover}
-          alt={`ปกเกม ${deal.title}`}
-          loading="lazy"
-          onError={cover === deal.thumb ? undefined : useThumb}
-          className="size-full object-cover"
-        />
+        <GameLink appId={deal.steamAppId} className="block size-full">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            ref={imgRef}
+            src={cover}
+            alt={`ปกเกม ${deal.title}`}
+            loading="lazy"
+            onError={cover === deal.thumb ? undefined : useThumb}
+            className="size-full object-cover"
+          />
+        </GameLink>
         {price.savingsPercent > 0 && (
           <span className="absolute top-2 left-2 rounded-lg bg-ember-500 px-2 py-1 font-pixel text-sm text-cabinet-950 shadow-[0_2px_0_0_var(--color-ember-600)]">
             -{price.savingsPercent}%
           </span>
         )}
-        {deal.source === "steam" && (
+        {endingSoon && endsAt && (
+          <span className="absolute bottom-2 left-2 rounded-full bg-red-500 px-2.5 py-1 text-xs font-bold text-white shadow-[0_2px_0_0_#991b1b]">
+            ⏰ {formatTimeLeft(endsAt, now)}
+          </span>
+        )}
+        {deal.hot && (
           <span className="absolute right-2 bottom-2 rounded-full border border-gold-400/70 bg-cabinet-950/85 px-2.5 py-1 text-xs font-semibold text-gold-300 backdrop-blur-sm">
             {featuredConfig.badgeLabel}
           </span>
@@ -69,7 +102,9 @@ export function DealCard({ deal, regionalPrice, admin }: DealCardProps) {
 
       <div className="flex flex-1 flex-col gap-3 p-4">
         <h2 className="line-clamp-2 min-h-[2.75rem] text-base leading-snug font-semibold text-cream">
-          {deal.title}
+          <GameLink appId={deal.steamAppId} className="hover:text-gold-300">
+            {deal.title}
+          </GameLink>
         </h2>
 
         <div className="flex items-end justify-between gap-3">
@@ -88,14 +123,29 @@ export function DealCard({ deal, regionalPrice, admin }: DealCardProps) {
               รีวิว {deal.steamRatingPercent}%
             </span>
           ) : (
-            // เกมจาก Steam Featured ที่เติมคะแนนไม่ได้ ไม่ได้แปลว่าไม่มีรีวิว จึงไม่โชว์ป้ายนี้
-            deal.source === "cheapshark" && (
-              <span className="rounded-full bg-cabinet-700 px-2.5 py-1 text-xs whitespace-nowrap text-cream-dim">
-                ยังไม่มีรีวิว
-              </span>
-            )
+            <span className="rounded-full bg-cabinet-700 px-2.5 py-1 text-xs whitespace-nowrap text-cream-dim">
+              ยังไม่มีรีวิว
+            </span>
           )}
         </div>
+
+        {lowLabel && (
+          <p
+            className={`-mt-1 text-xs ${
+              lowLabel.kind === "lowest" ? "font-semibold text-emerald-300" : "text-cream-dim"
+            }`}
+          >
+            {lowLabel.kind === "lowest" && "🏆 "}
+            {lowLabel.text}
+          </p>
+        )}
+
+        {endsAt && (
+          <p className={`-mt-1 text-xs ${endingSoon ? "font-semibold text-red-300" : "text-cream-dim"}`}>
+            โปรถึง {formatDealEnd(endsAt)}
+            {now !== null && ` · ${formatTimeLeft(endsAt, now)}`}
+          </p>
+        )}
 
         <div className="mt-auto flex flex-col gap-2">
           {admin && (

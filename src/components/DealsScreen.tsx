@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { dealsConfig } from "@/config/site";
 import { useDeals, type DealsRequest } from "@/hooks/useDeals";
 import { getRegionalPrice } from "@/lib/deals/pricing";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -11,10 +10,9 @@ import { copyText } from "@/lib/clipboard";
 import {
   applyQuickFilters,
   DEFAULT_SORT,
-  resolveSource,
   SORT_OPTIONS,
   sortDeals,
-  toDealsQuery,
+  toDealsRequest,
   type QuickFilterId,
   type SortId,
 } from "@/lib/deals/filters";
@@ -37,8 +35,9 @@ import { useToast } from "./ToastProvider";
 
 interface DealsScreenProps {
   mode: "public" | "admin";
-  /** ดีลชุดตั้งต้นที่เซิร์ฟเวอร์ดึงมาให้ */
+  /** ดีลหน้าแรกที่เซิร์ฟเวอร์ดึงมาให้ */
   initialDeals?: Deal[];
+  initialHasMore?: boolean;
   /** ปุ่มเสริมบนหัว วางก่อนปุ่มรีเฟรช (เช่น ออกจากระบบ) */
   headerAction?: ReactNode;
 }
@@ -54,6 +53,7 @@ const timeFormatter = new Intl.DateTimeFormat("th-TH", {
 export function DealsScreen({
   mode,
   initialDeals = [],
+  initialHasMore = false,
   headerAction,
 }: DealsScreenProps) {
   const isAdmin = mode === "admin";
@@ -67,21 +67,17 @@ export function DealsScreen({
 
   const [sort, setSort] = useState<SortId>(DEFAULT_SORT);
 
-  // ปกติโชว์เกมฮิตจาก Steam — ค้นหาหรือกด "ลดโหด" เมื่อไรจึงสลับไปคลังของ CheapShark
-  const request = useMemo<DealsRequest>(() => {
-    if (resolveSource(debouncedSearch, activeFilters) === "featured") {
-      return { source: "featured" };
-    }
-    return {
-      source: "cheapshark",
-      query: toDealsQuery(debouncedSearch, activeFilters, sort),
-    };
-  }, [debouncedSearch, activeFilters, sort]);
+  const request = useMemo<DealsRequest>(
+    () => toDealsRequest(debouncedSearch, activeFilters),
+    [debouncedSearch, activeFilters],
+  );
+  // หน้าแรกจากเซิร์ฟเวอร์คือคำขอตั้งต้น (ไม่ค้น ไม่กรอง) จึงใช้ได้เฉพาะคำขอนั้น
+  const isInitialRequest = !request.q && !request.minDiscount;
 
   const { deals, status, hasMore, updatedAt, refresh, loadMore } = useDeals(
     request,
-    // ดีลชุดตั้งต้นจากเซิร์ฟเวอร์คือรายการเกมฮิต จึงใช้ได้เฉพาะตอนขอรายการเกมฮิต
-    request.source === "featured" ? initialDeals : [],
+    isInitialRequest ? initialDeals : [],
+    isInitialRequest && initialHasMore,
   );
 
   const regionalPrices = useRegionalPrices(deals);
@@ -260,7 +256,7 @@ export function DealsScreen({
           <PostImagePreview image={images.preview} onClose={images.closePreview} />
         )}
 
-        {hasMore && deals.length >= dealsConfig.pageSize && (
+        {hasMore && deals.length > 0 && (
           <div className="mt-6 flex justify-center">
             <button
               type="button"

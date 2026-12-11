@@ -1,7 +1,9 @@
 import { siteConfig } from "@/config/site";
 import type { Deal } from "@/lib/cheapshark/types";
-import { buildDealUrl } from "@/lib/deals/links";
+import { formatDealEnd } from "@/lib/deals/discountEnd";
+import { buildDealUrl, gamePageUrl } from "@/lib/deals/links";
 import { getDisplayPrice, getRegionalPrice } from "@/lib/deals/pricing";
+import { getPriceLowLabel } from "@/lib/priceHistory/label";
 import type { RegionalPrice, RegionalPriceMap } from "@/lib/steam/types";
 
 function describeDeal(deal: Deal, regional?: RegionalPrice): string {
@@ -15,6 +17,15 @@ function describeDeal(deal: Deal, regional?: RegionalPrice): string {
     `- ราคาลดแล้ว: ${price.sale} (${source})`,
     `- ส่วนลด: ${price.savingsPercent}%`,
   ];
+  if (deal.discountEndsAt) {
+    lines.push(`- โปรหมดเขต (เวลาไทย): ${formatDealEnd(deal.discountEndsAt)}`);
+  }
+  const low = getPriceLowLabel(deal.priceLow, regional?.sale);
+  if (low?.kind === "lowest") {
+    lines.push(`- ประวัติราคา: ราคานี้${low.text} (จากที่เพจเก็บราคา Steam ไทยไว้)`);
+  } else if (low) {
+    lines.push(`- ประวัติราคา: ${low.text} — ตอนนี้ยังไม่ใช่ราคาต่ำสุด ห้ามเขียนว่าถูกที่สุด`);
+  }
   if (deal.steamRatingPercent !== null) {
     const detail = [
       deal.steamRatingText,
@@ -33,7 +44,7 @@ function describeDeal(deal: Deal, regional?: RegionalPrice): string {
   if (deal.metacriticScore !== null) {
     lines.push(`- คะแนน Metacritic: ${deal.metacriticScore}`);
   }
-  lines.push(`- ลิงก์ดีล: ${buildDealUrl(deal)}`);
+  lines.push(`- ลิงก์ดีล: ${deal.steamAppId ? gamePageUrl(deal.steamAppId) : buildDealUrl(deal)}`);
   return lines.join("\n");
 }
 
@@ -58,7 +69,7 @@ ${describeDeal(deal, regional)}
 1. เปิดด้วยประโยคสั้น ๆ ที่หยุดนิ้วคนเลื่อนฟีด โดยชูส่วนลดหรือราคาเป็นจุดขาย
 2. เล่าสั้น ๆ ว่าเกมนี้เป็นเกมแนวไหน เล่นแล้วได้อะไร เหมาะกับใคร — ถ้าไม่แน่ใจข้อมูลเกม ให้บอกแบบกว้าง ๆ ห้ามแต่งรายละเอียดขึ้นเอง
 3. บอกราคาปกติ ราคาลด และเปอร์เซ็นต์ส่วนลดให้ชัด ${PRICE_RULE}
-4. ถ้ามีคะแนนรีวิว ให้หยิบมาช่วยยืนยันความคุ้ม
+4. ถ้ามีคะแนนรีวิว ให้หยิบมาช่วยยืนยันความคุ้ม ถ้าประวัติราคาบอกว่าถูกสุดในรอบช่วงหนึ่ง ให้ชูเป็นจุดขาย ถ้าไม่มีข้อมูลประวัติราคา ห้ามอ้างว่าถูกที่สุด ถ้ามีวันหมดโปร ให้บอกวันหมดโปรเพื่อเร่งให้รีบซื้อ ถ้าไม่มีให้ ห้ามระบุเอง
 5. ปิดด้วยประโยคชวนกดลิงก์ แล้ววางลิงก์ดีลไว้บรรทัดสุดท้ายก่อนแฮชแท็ก
 6. ความยาวไม่เกิน 8 บรรทัด ใช้อีโมจิพอประมาณ ไม่ใช้คำหยาบ
 7. ปิดท้ายด้วยแฮชแท็ก 3-5 อัน โดยต้องมี #${siteConfig.facebookPageName}
@@ -88,7 +99,7 @@ ${blocks}
 1. เปิดด้วยประโยคสั้น ๆ ที่บอกว่าวันนี้มีเกมลดโหดกี่เกม
 2. ไล่ทีละเกมเป็นข้อ ๆ ข้อละ 1-2 บรรทัด: ชื่อเกม ราคาปกติ → ราคาลด เปอร์เซ็นต์ส่วนลด และจุดเด่นสั้น ๆ พร้อมลิงก์ดีลของเกมนั้น
 3. ${PRICE_RULE}
-4. ถ้าไม่แน่ใจข้อมูลเกมไหน ให้บอกแค่ราคาและส่วนลด ห้ามแต่งรายละเอียดขึ้นเอง
+4. ถ้าไม่แน่ใจข้อมูลเกมไหน ให้บอกแค่ราคาและส่วนลด ห้ามแต่งรายละเอียดขึ้นเอง เกมไหนมีวันหมดโปร ให้ใส่ "ถึงวันไหน" ท้ายข้อของเกมนั้น ถ้าไม่มีให้ ห้ามระบุเอง
 5. ปิดด้วยประโยคชวนแชร์ให้เพื่อนที่กำลังหาเกมเล่น
 6. ใช้อีโมจิพอประมาณ ไม่ใช้คำหยาบ และปิดท้ายด้วยแฮชแท็ก 3-5 อัน โดยต้องมี #${siteConfig.facebookPageName}
 

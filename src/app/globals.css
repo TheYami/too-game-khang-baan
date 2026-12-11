@@ -188,3 +188,8 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* หน้าต่าง <dialog> เปิดอยู่ = หน้าข้างหลังเลื่อนไม่ได้ (รูปโพสต์, สุ่มเกม) */
+html:has(dialog[open]) {
+  overflow: hidden;
+}

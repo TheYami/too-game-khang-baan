@@ -1,23 +1,55 @@
 import type { Deal } from "@/lib/cheapshark/types";
+import { formatDealEndShort } from "@/lib/deals/discountEnd";
+import { getPriceLowLabel } from "@/lib/priceHistory/label";
 import { getCoverUrl } from "@/lib/deals/format";
 import { getDisplayPrice } from "@/lib/deals/pricing";
 import { formatDiscountEnd, getNewReleasePrice } from "@/lib/newReleases/format";
 import type { NewRelease } from "@/lib/steam/newReleases";
 import type { RegionalPrice } from "@/lib/steam/types";
+import {
+  daysUntilRelease,
+  formatCountdown,
+  formatUpcomingDate,
+  shortSystems,
+} from "@/lib/nintendo/format";
+import type { UpcomingGame } from "@/lib/nintendo/types";
 import type { PostImageItem, PostImageRequest } from "./types";
 
 export function dealToPostItem(deal: Deal, regional?: RegionalPrice): PostImageItem {
   const price = getDisplayPrice(deal, regional);
+  const low = getPriceLowLabel(deal.priceLow, (regional ?? deal.regional)?.sale);
+  const lowest = low?.kind === "lowest" ? low : null;
   return {
     title: deal.title,
     cover: getCoverUrl(deal),
+    appId: deal.steamAppId ?? undefined,
     sale: price.sale,
     normal: price.normal,
     discountPercent: price.savingsPercent,
     note:
-      deal.steamRatingPercent !== null
-        ? `รีวิว Steam ${deal.steamRatingPercent}%`
-        : undefined,
+      [
+        deal.steamRatingPercent !== null ? `รีวิว Steam ${deal.steamRatingPercent}%` : "",
+        lowest ? lowest.text : "",
+        deal.discountEndsAt ? `โปรถึง ${formatDealEndShort(deal.discountEndsAt)}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ") || undefined,
+  };
+}
+
+/** เกม Nintendo ที่จะออก: ช่องราคาใช้โชว์วันวางขายแทน */
+export function upcomingToPostItem(game: UpcomingGame): PostImageItem {
+  const days = daysUntilRelease(game);
+  const note = [shortSystems(game).join(" / "), days !== null && days > 0 ? formatCountdown(days) : ""]
+    .filter(Boolean)
+    .join(" · ");
+  return {
+    title: game.title,
+    cover: game.cover ?? "",
+    sale: formatUpcomingDate(game),
+    normal: "",
+    discountPercent: 0,
+    note: note || undefined,
   };
 }
 
@@ -26,6 +58,7 @@ export function newReleaseToPostItem(game: NewRelease): PostImageItem {
   return {
     title: game.title,
     cover: game.cover,
+    appId: game.appId,
     sale: price?.sale ?? "ดูราคาที่ร้าน",
     normal: price?.normal ?? "",
     discountPercent: price?.discountPercent ?? 0,
